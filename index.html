@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>THAWLINE — Carry the Warmth</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a1626;font-family:Georgia,'Times New Roman',serif;color:#eef6ff}
+  #game{position:fixed;inset:0}
+  canvas{display:block}
+  .hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:5}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .pill{white-space:nowrap;background:rgba(8,22,40,.62);border:1px solid rgba(160,210,255,.35);border-radius:999px;padding:5px 13px;font-size:15px;letter-spacing:.06em;backdrop-filter:blur(4px)}
+  .pill b{color:#ffd27a}
+  #warmWrap{height:16px;border-radius:999px;background:rgba(8,22,40,.65);border:1px solid rgba(160,210,255,.4);overflow:hidden;position:relative}
+  #warmBar{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff7a2f,#ffb84d,#ffe29a);transition:width .18s linear}
+  #warmLabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:.22em;color:#fff;text-shadow:0 1px 3px #000}
+  .btn{pointer-events:auto;cursor:pointer;background:rgba(8,22,40,.7);border:1px solid rgba(160,210,255,.45);color:#eef6ff;border-radius:999px;width:42px;height:42px;font-size:18px;display:flex;align-items:center;justify-content:center}
+  .btn:active{transform:scale(.94)}
+  #toast{position:fixed;left:50%;top:19%;transform:translateX(-50%);z-index:6;background:rgba(8,22,40,.72);border:1px solid rgba(255,210,122,.55);color:#ffe9bd;border-radius:14px;padding:9px 18px;font-size:16px;letter-spacing:.05em;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:88vw}
+  #hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#cfe6ff;text-shadow:0 1px 4px #000;z-index:5;pointer-events:none;letter-spacing:.04em}
+  .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 38%,rgba(10,30,58,.25),rgba(4,12,26,.78) 78%)}
+  .hidden{display:none!important}
+  h1{font-size:clamp(44px,13vw,84px);letter-spacing:.14em;font-weight:700;color:#fff;text-shadow:0 0 26px rgba(255,170,60,.55),0 3px 0 #123}
+  h1 .warm{color:#ffb84d}
+  .sub{font-size:clamp(15px,4.4vw,20px);color:#d7ecff;max-width:520px;line-height:1.45}
+  .bigbtn{cursor:pointer;border:none;border-radius:999px;padding:16px 46px;font-size:21px;font-family:inherit;letter-spacing:.1em;color:#2a1503;background:linear-gradient(180deg,#ffd98a,#ff9a3d);box-shadow:0 6px 26px rgba(255,150,50,.45)}
+  .bigbtn:active{transform:scale(.96)}
+  .ghostbtn{cursor:pointer;border:1px solid rgba(170,215,255,.6);border-radius:999px;padding:10px 26px;font-size:16px;font-family:inherit;color:#eaf5ff;background:rgba(10,28,52,.55)}
+  .langrow{display:flex;gap:10px}
+  .langrow .ghostbtn.on{background:rgba(255,170,70,.85);color:#2a1503;border-color:#ffd98a}
+  .howto{font-size:15px;color:#bcd9f5;line-height:1.65;max-width:480px}
+  .howto b{color:#ffd27a}
+  #debug{position:fixed;left:8px;bottom:8px;z-index:20;background:rgba(0,0,0,.7);color:#9fe8a8;font:12px monospace;padding:6px 9px;border-radius:8px;display:none}
+  #banner{position:fixed;left:0;right:0;top:30%;z-index:7;text-align:center;pointer-events:none;opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
+  #banner.on{opacity:1;transform:translateY(0)}
+  #bannerTitle{font-size:clamp(30px,8.5vw,52px);letter-spacing:.16em;color:#fff;text-shadow:0 0 24px rgba(90,200,255,.75),0 3px 0 #123}
+  #bannerSub{font-size:clamp(14px,4vw,18px);color:#cfe9ff;margin-top:6px;text-shadow:0 1px 4px #000}
+  #fade{position:fixed;inset:0;background:#06101f;z-index:9;pointer-events:none;opacity:0;transition:opacity .38s}
+  #fade.on{opacity:1}
+  .pill.pop{animation:pop .32s ease}
+  @keyframes pop{40%{transform:scale(1.14)}}
+  #warmWrap.low{animation:lowpulse .8s ease-in-out infinite alternate}
+  @keyframes lowpulse{from{box-shadow:0 0 0 rgba(255,90,40,0)}to{box-shadow:0 0 16px rgba(255,90,40,.85)}}
+  #warmBar.surge{background:linear-gradient(90deg,#1fd8a8,#7df0ff,#ffe29a)}
+  #endStats{font-size:15px;color:#bcd9f5;letter-spacing:.04em}
+  #hint{transition:opacity .4s}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud" id="hud">
+  <div class="row">
+    <div class="pill" id="levelPill">◆ Level 1</div>
+    <div class="pill" id="scorePill"><span style="color:#ffb84d">◆</span> <b id="score">0</b></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="muteBtn" aria-label="Mute">♪</button>
+      <button class="btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+    </div>
+  </div>
+  <div id="warmWrap"><div id="warmBar"></div><div id="warmLabel">WARMTH</div></div>
+</div>
+<div id="toast"></div>
+<div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+<div id="fade"></div>
+<div id="hint"></div>
+<div id="debug"></div>
+
+<div class="overlay" id="menu">
+  <h1>THAW<span class="warm">LINE</span></h1>
+  <div class="sub" id="menuSub"></div>
+  <button class="bigbtn" id="playBtn">▶ PLAY</button>
+  <div class="howto" id="howto"></div>
+  <div class="langrow">
+    <button class="ghostbtn on" id="langEn">English</button>
+    <button class="ghostbtn" id="langId">Indonesia</button>
+  </div>
+  <div class="sub" id="bestLine" style="font-size:14px;color:#9fc3e8"></div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <h1 id="endTitle" style="font-size:clamp(34px,10vw,60px)"></h1>
+  <div class="sub" id="endSub"></div>
+  <div id="endStats"></div>
+  <button class="bigbtn" id="againBtn"></button>
+  <button class="ghostbtn" id="menuBtn"></button>
+</div>
+
+<div class="overlay hidden" id="pauseScreen">
+  <h1 style="font-size:clamp(32px,9vw,54px)" id="pauseTitle">PAUSED</h1>
+  <button class="bigbtn" id="resumeBtn">▶</button>
+  <button class="ghostbtn" id="restartBtn"></button>
+  <button class="ghostbtn" id="quitBtn"></button>
+</div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

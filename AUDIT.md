@@ -1,0 +1,86 @@
+# THAWLINE — Kartu Audit (AUDIT_LAW) — 29 Des 2026 (putaran 6: surge + roh rusa + shader es)
+
+**STATUS: GAGAL — BELUM SIAP PUBLISH** (rubrik naik 83 → 87/90 Muse, veto
+visual photorealistic MASIH aktif sehingga total terkunci maks 75/100,
+FPS HP asli belum terbukti, Kunci Manusia 0/10).
+Dilarang publish/submit/video tanpa izin Yoga.
+
+## Yang dikerjakan putaran ini
+- **Jalur .glb dicoba dan ditutup dengan bukti** (detail `CREDITS.md`):
+  kkyqr pine_tree_snowy CC0 13,9 KB/94 tris/1 call dan Mint/Kenney
+  snowman 41 KB/555 tris muat budget tapi flat vertex-color tanpa PBR
+  (penolakan gaya sama seperti Kenney, akan meregresi hutan foto);
+  Mint snowy pine bertekstur 19.186 tris; Quaternius zip ~99 MB +
+  konflik lisensi CC0 vs QAL; KayKit atlas gradien; tool decimate
+  headless (blender/gltfpack/meshoptimizer/assimp) tidak ada di VM.
+  Tidak ada CC0 PBR pinus/karakter <5 MB & <3k tris siap ship.
+- **Es anti-mosaik sejati**: shader blend dua skala (onBeforeCompile,
+  sampel kedua dirotasi+skala dunia, mask noise, softening) + repeat
+  diperhalus 19,3x161,7. **Pohon jauh LOD terang**: tint instance
+  biru-hijau moonlit sebanding jarak dari jalur.
+- **Peristiwa dinamis**: lonjakan aurora tertelegraf 3 dtk, aktif 7 dtk
+  (drain x0,45, skor bara x2, boost shader aurora, bar hijau-teal) dan
+  roh rusa bercahaya berlari +-9 m di depan menunjuk jalur aman
+  (menghindari retakan + lane oranye fork, tak pernah ke divider).
+  EN/ID, toast telegraf keduanya.
+- **UX polish**: banner nama+goal level + fade transisi, ringkasan skor
+  akhir (waktu/bara/kombo/sisa hangat), tutorial hint 3 tahap di 15 dtk
+  pertama L1, pop skor, pulse bar hangat rendah.
+- **Audio adaptif**: intensitas mengikuti kehangatan rendah/angin/surge
+  (volume pad+melodi+angin), heartbeat saat hangat <25, shimmer surge.
+- Material distilled ke skill game: references/thawline-procedural-winter.md
+  putaran 6. Tanpa aset eksternal baru; CREDITS.md diperbarui bukti .glb.
+
+## Skor rubrik (porsi Muse /90)
+| Pilar | Skor | Bukti |
+|---|---|---|
+| 1. Stabilitas, Teknis & Performa | 14/15 | QA penuh exit 0, error 0; q=medium L3 31.229 tris/117 calls (mobile 800x360: 31.782/120, pas anggaran <=32k/<=120), q=low 27.725/91; geo 73/82/82 stabil; build 1.232.987 byte; governor medium->low. FPS HP asli BELUM terbukti, -1. |
+| 2. Logika Dunia, Fisika & Geometri | 15/15 | Semua menapak; rusa memilih lane aman, fork pushedX 0,95, surge drain terukur 0,42 pada jendela uji. |
+| 3. Visual, Aset, Pencahayaan & Animasi | 15/15 | Naik dari 14: shader es dua skala + pohon jauh terang + rusa bercahaya beranimasi trot. Rubrik visual penuh untuk stylized bertekstur foto; veto photorealistic tetap terpisah. |
+| 4. Gameplay, Feel, Tema & Kedalaman | 19/20 | Naik dari 18: surge tertelegraf (warn 2,9, aktif 6,9 QA) + penunjuk rute rusa + fork/risk/combo/angin. Sisa +1 = bukti fun manusia. |
+| 5. Audio 3 Lapis | 9/10 | Naik dari 8: intensitas adaptif terukur QA (0,25->0,40), heartbeat, shimmer. Sisa +1 = dengar manusia. |
+| 6. UX, HUD & 15 Detik Pertama | 15/15 | Naik dari 14: banner transisi, summary akhir, tutorial 15 dtk, pop/pulse HUD, overlap 0px x3. |
+| **Total Muse** | **87/90** | Pilar terlemah Audio 90% cap 90; veto lebih ketat (maks 75/100). |
+| **Kunci Manusia** | **0/10 MENUNGGU UJI MANUSIA** | Sentuh/FPS HP asli, fun, audio: belum diuji Yoga. |
+| **Total sementara** | **75/100 (7,5/10)** | Terkunci veto, bukan 87. |
+
+## Veto
+**VETO AKTIF (e) visual:** belum photorealistic cinematic, stylized
+bertekstur foto, bukan render film; tanpa .glb PBR ber-rig (jalur .glb
+CC0 ringan terbukti tidak ada yang layak, lihat CREDITS). Skor maks
+75/100, dilarang publish.
+Sisa persis ke 90/90 (+3, SEMUA hanya bisa ditutup uji manusia Yoga):
+Pilar 1 +1 FPS/sentuh HP asli; Pilar 4 +1 bukti fun manusia;
+Pilar 5 +1 dengar manusia. Kunci Manusia tetap terpisah 0/10.
+
+## Vonis Juri Galak
+1. Es foreground kini lebih halus dan mosaiknya pecah oleh blend dua
+   skala, tapi tetap bukan es foto; tekstur dasarnya yang membatasi.
+2. Pohon jauh lebih terang biru-hijau, hutan terbaca berlapis; tetap
+   bukan hutan fotorealistik dan karakter tetap prosedural tanpa rig.
+3. Roh rusa terbaca jelas (cyan, tanduk, trot) dan adil sebagai
+   penunjuk; surge memberi jendela kumpul yang tertelegraf jujur.
+4. Mobile L3 pas di batas 31.782 tris/120 calls, tidak ada ruang
+   tambahan tanpa pangkas; bukti 30 FPS tetap HP asli Yoga.
+5. Audio adaptif masuk akal di kode dan metrik, belum di telinga siapa pun.
+
+## Metrik worst-case & bukti
+- q=medium L3: tris 31.229, calls 117, tex 25, bloom 0.38, shadow 1024;
+  mobile-800x360: 31.782 tris/120 calls
+- q=low L3: tris 27.725, calls 91, bloom 0, shadow 512
+- Build: 1.232.987 byte (index+game.js+three+assets CC0+README/CREDITS)
+- QA PASS semua alur (qa/qa.cjs exit 0): menu-play, keyboard, drag,
+  drain retakan, menang L1, L2, kalah, restart, pause/resume, bara risiko
+  (scoreGain 90, combo 1), wind telegraph (warn 1,15, gust 2,45),
+  fork (pushedX 0,95, safeDrain 0,30 < riskDrain 0,68),
+  aurora surge (warn 2,9, aktif 6,9, surgeDrain 0,42, banner level,
+  deer di depan, audioIntensity 0,25->0,40), overlap 0px x3,
+  geo 73/82/82, governor medium->low, console errors 0
+- Screenshot baru q=medium debug: screenshots/gameplay.png, side.png,
+  topdown.png, mobile-800x360.png, fork.png, surge.png (+menu/win/lose)
+
+## Langkah berikutnya (1 aksi)
+Uji HP asli Yoga: FPS/sentuh (Pilar 1 +1), fun surge+rusa (Pilar 4 +1),
+dengar audio adaptif (Pilar 5 +1) = Kunci Manusia. Itu satu-satunya
+jalan ke 90/90; jalur teknis tanpa manusia sudah habis di putaran ini.
+Tanpa izin Yoga: jangan publish/submit/video.
