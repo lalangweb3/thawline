@@ -18,8 +18,8 @@
   #warmLabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:.22em;color:#fff;text-shadow:0 1px 3px #000}
   .btn{pointer-events:auto;cursor:pointer;background:rgba(8,22,40,.7);border:1px solid rgba(160,210,255,.45);color:#eef6ff;border-radius:999px;width:42px;height:42px;font-size:18px;display:flex;align-items:center;justify-content:center}
   .btn:active{transform:scale(.94)}
-  #toast{position:fixed;left:50%;top:19%;transform:translateX(-50%);z-index:6;background:rgba(8,22,40,.72);border:1px solid rgba(255,210,122,.55);color:#ffe9bd;border-radius:14px;padding:9px 18px;font-size:16px;letter-spacing:.05em;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:88vw}
-  #hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#cfe6ff;text-shadow:0 1px 4px #000;z-index:5;pointer-events:none;letter-spacing:.04em}
+  #toast{position:fixed;left:50%;top:calc(252px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;background:rgba(8,22,40,.72);border:1px solid rgba(255,210,122,.55);color:#ffe9bd;border-radius:14px;padding:9px 18px;font-size:16px;letter-spacing:.05em;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:88vw}
+  #hint{position:fixed;left:12px;right:12px;bottom:calc(198px + env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#cfe6ff;text-shadow:0 1px 4px #000;z-index:5;pointer-events:none;letter-spacing:.04em}
   .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 38%,rgba(10,30,58,.25),rgba(4,12,26,.78) 78%)}
   .hidden{display:none!important}
   h1{font-size:clamp(44px,13vw,84px);letter-spacing:.14em;font-weight:700;color:#fff;text-shadow:0 0 26px rgba(255,170,60,.55),0 3px 0 #123}
@@ -33,7 +33,7 @@
   .howto{font-size:15px;color:#bcd9f5;line-height:1.65;max-width:480px}
   .howto b{color:#ffd27a}
   #debug{position:fixed;left:8px;bottom:8px;z-index:20;background:rgba(0,0,0,.7);color:#9fe8a8;font:12px monospace;padding:6px 9px;border-radius:8px;display:none}
-  #banner{position:fixed;left:0;right:0;top:30%;z-index:7;text-align:center;pointer-events:none;opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
+  #banner{position:fixed;left:10px;right:10px;top:calc(148px + env(safe-area-inset-top));z-index:7;text-align:center;pointer-events:none;opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
   #banner.on{opacity:1;transform:translateY(0)}
   #bannerTitle{font-size:clamp(30px,8.5vw,52px);letter-spacing:.16em;color:#fff;text-shadow:0 0 24px rgba(90,200,255,.75),0 3px 0 #123}
   #bannerSub{font-size:clamp(14px,4vw,18px);color:#cfe9ff;margin-top:6px;text-shadow:0 1px 4px #000}
@@ -52,11 +52,16 @@
   #joyKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#ffe9bd,#ff9a3d 72%);border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(255,150,50,.55);pointer-events:none}
   #dash{position:fixed;right:24px;bottom:calc(44px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;z-index:8;border:2px solid rgba(255,233,189,.9);background:radial-gradient(circle at 35% 30%,#7df0ff,#1f8ad8 75%);color:#fff;font-family:inherit;font-size:17px;font-weight:700;letter-spacing:.08em;box-shadow:0 6px 24px rgba(60,180,255,.5);touch-action:none;display:none}
   #dash.on{display:block}
-  #dash.cd{opacity:.38}
+  #dash::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(4,16,30,.62) var(--cdp,0%),transparent 0);pointer-events:none}
+  #dash span{position:relative;z-index:1}
+  #dash.cd{opacity:.75}
+  #dash.dashing{box-shadow:0 0 0 5px rgba(125,240,255,.45),0 6px 34px rgba(60,200,255,.95);transform:scale(1.07)}
   #dash:active{transform:scale(.93)}
-  #comboMeter{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%) scale(.9);z-index:6;width:min(220px,52vw);text-align:center;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none}
+  #surgePill{position:fixed;left:50%;top:calc(198px + env(safe-area-inset-top));transform:translateX(-50%) scale(.9);z-index:6;white-space:nowrap;background:rgba(4,40,38,.78);border:1px solid rgba(81,255,216,.75);color:#a8ffe9;border-radius:999px;padding:6px 16px;font-size:15px;font-weight:700;letter-spacing:.1em;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+  #surgePill.on{opacity:1;transform:translateX(-50%) scale(1)}
+  #comboMeter{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%) scale(.9);z-index:6;width:min(280px,78vw);text-align:center;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none}
   #comboMeter.on{opacity:1;transform:translateX(-50%) scale(1)}
-  #comboLabel{font-size:19px;font-weight:700;letter-spacing:.14em;color:#ffd27a;text-shadow:0 0 14px rgba(255,150,50,.8),0 2px 3px #000}
+  #comboLabel{font-size:18px;font-weight:700;letter-spacing:.12em;white-space:nowrap;color:#ffd27a;text-shadow:0 0 14px rgba(255,150,50,.8),0 2px 3px #000}
   #comboTrack{height:8px;margin-top:3px;border-radius:999px;background:rgba(8,22,40,.65);border:1px solid rgba(255,210,122,.55);overflow:hidden}
   #comboBar{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff7a2f,#ffd27a)}
   #joyLabel{position:absolute;left:0;right:0;top:-24px;text-align:center;font-size:12px;letter-spacing:.18em;color:#cfe6ff;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -77,12 +82,13 @@
   <div id="warmWrap"><div id="warmBar"></div><div id="warmLabel">WARMTH</div></div>
 </div>
 <div id="toast"></div>
-<div id="comboMeter"><div id="comboLabel">COMBO ×2</div><div id="comboTrack"><div id="comboBar"></div></div></div>
+<div id="comboMeter"><div id="comboLabel">EMBER COMBO ×2</div><div id="comboTrack"><div id="comboBar"></div></div></div>
+<div id="surgePill">✦ AURORA</div>
 <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
 <div id="fade"></div>
 <div id="hint"></div>
 <div id="joy" aria-label="Analog gerak"><div id="joyLabel">ANALOG</div><div id="joyKnob"></div></div>
-<button id="dash" aria-label="Dash">DASH</button>
+<button id="dash" aria-label="Dash"><span>DASH</span></button>
 <div id="debug"></div>
 
 <div class="overlay" id="menu">
@@ -113,6 +119,6 @@
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./game.js?v=fun4"></script>
+<script type="module" src="./game.js?v=fun5"></script>
 </body>
 </html>

@@ -101,3 +101,40 @@ Tanpa izin Yoga: jangan publish/submit/video.
 - Skor TIDAK naik: 87/90 Muse (Pilar 4 tetap 19/20, +1 hanya bukti fun
   manusia Yoga), veto visual photorealistic tetap aktif, total 75/100,
   Kunci Manusia 0/10. Link uji ?v=fun4.
+
+## Putaran 8 — perbaikan analisa browser HP Yoga (29 Des 2026)
+Temuan main HP: 4 run L1 FROZEN 48–63 dtk sebelum shrine walau aktif
+dash; skor naik walau diam; toast run lama tampil di run baru; banner
+objektif tertutup analog/DASH; feedback DASH lemah; label COMBO saat
+aurora membingungkan. Perbaikan:
+- **Warmth L1 ramah**: drain dasar 2,0→1,15/dtk (≈87 dtk hangat dasar),
+  L2 2,45→1,9, L3 2,9→2,35; retakan ×3,1→×2,6 dan kecepatan di retakan
+  3,4→4,2; bara +9→+12, bara risiko +16→+18, bola es −5→−4. Dorongan
+  analog sebagian kini minimal 55% kecepatan (jempol HP jarang full).
+- **Penalti angka**: label HUD `WARMTH 99% · −1.15/s` live; toast
+  retakan/bola es/bara/tungku/cabang semua menyebut angka persis
+  (EN/ID, desimal koma untuk ID).
+- **Skor hanya aksi**: trickle waktu +2/dtk dihapus; skor dari bara,
+  near-miss, tungku, dan jarak maju nyata +2/meter rekor z (diam dan
+  bolak-balik = 0).
+- **Reset run bersih**: toast+banner run lama dihapus saat startLevel/
+  endGame/menu; dash cooldown dan hint ikut reset.
+- **Layout HP**: banner objektif naik ke bawah HUD (top 148px, overlap
+  kontrol 0px terukur), toast di bawah banner, hint di atas analog/DASH.
+- **DASH jelas**: jejak partikel cyan selama dash, flare lantern, FOV
+  kick 62→69, tombol glow saat dash + sweep cooldown melingkar
+  (--cdp); durasi 0,42→0,5 dtk, cooldown 2,4→1,8 dtk.
+- **Aurora ≠ kombo**: pill teal sendiri `✦ AURORA ×2 EMBERS · Ns`;
+  meter oranye kini berlabel `EMBER COMBO ×N` / `KOMBO BARA ×N`.
+- QA qa/fun5.cjs: banner/hint overlap 0, skor diam tetap 0, drain L1
+  1,15/dtk, toast retakan berangka, toast reset, label aurora/kombo
+  terpisah, feedback dash (--cdp terisi, class dashing), bot sentuh
+  analog+DASH MENANG L1 (main wajar: kejar bara, hindari retakan/bola)
+  17 dtk game, sisa hangat 96,8%, 10 bara, 3 kena bola, error 0.
+  Screenshot fun5-aurora-combo/dash/win. Catatan jujur: bot optimal
+  (magnet bara + dash tiap cooldown) jauh lebih rapi dari manusia;
+  sisa hangat bot bukan bukti L1 terlalu mudah untuk Yoga — uji HP
+  ulang yang menentukan.
+- Skor TIDAK naik: tetap 87/90 Muse, veto visual photorealistic aktif,
+  total terkunci 75/100, Kunci Manusia 0/10 menunggu uji ulang Yoga.
+  Link uji ?v=fun5. Tanpa publish/submit/video.

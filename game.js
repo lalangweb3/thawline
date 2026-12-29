@@ -13,13 +13,14 @@ const STR = {
     lose: 'FROZEN STILL', loseSub: s => `The cold took the lantern… this time.<br>Score: <b>${s}</b>`,
     paused: 'PAUSED', resume: '▶ RESUME', restart: '↻ Restart level', quit: 'Quit to menu',
     wind: 'Wind gust!', windWarn: d => `Wind rising ${d > 0 ? '→' : '←'} — brace!`,
-    brazier: 'Warmth restored', crack: 'Cracking ice!',
-    ember: '+warmth', riskEmber: 'Risk ember!', combo: n => `Ember combo ×${n}`,
-    fork: 'Fork ahead: teal = safe · orange = embers, faster drain',
+    brazier: 'Warmth restored to 100%', crack: r => `Cracking ice! −${r} warmth/s`,
+    ember: w => `+${w} warmth`, riskEmber: w => `Risk ember! +${w} warmth`, combo: n => `Ember combo ×${n}`,
+    fork: 'Fork ahead: teal = safe (drain ×0.82) · orange = embers (drain ×1.38)',
     surgeWarn: 'Aurora rising… get ready to gather embers!',
-    surge: 'AURORA SURGE — slow drain, double ember score!',
+    surge: 'AURORA SURGE — drain −55%, ember score ×2!',
+    surgePill: s => `✦ AURORA ×2 EMBERS · ${s}s`,
     deer: 'The spirit deer shows the safe line',
-    nearMiss: p => `Near miss +${p}!`, boulder: 'Ice boulder! -warmth', comboLabel: n => `COMBO ×${n}`,
+    nearMiss: p => `Near miss +${p}!`, boulder: w => `Ice boulder! −${w} warmth`, comboLabel: n => `EMBER COMBO ×${n}`,
     levelNames: ['First Crossing', 'Wind Crossing', 'The Long Thaw'],
     levelGoal: 'Reach the Thaw Shrine before your warmth runs out',
     tut: ['Push the analog stick to walk toward the shrine light →', 'Collect ◆ embers to stay warm', 'Avoid dark cracked ice — it drains fast'],
@@ -36,13 +37,14 @@ const STR = {
     lose: 'MEMBEKU', loseSub: s => `Dingin merebut lantern… kali ini.<br>Skor: <b>${s}</b>`,
     paused: 'JEDA', resume: '▶ LANJUT', restart: '↻ Ulang level', quit: 'Keluar ke menu',
     wind: 'Hembusan angin!', windWarn: d => `Angin naik ${d > 0 ? '→' : '←'} — bersiap!`,
-    brazier: 'Kehangatan pulih', crack: 'Es retak!',
-    ember: '+hangat', riskEmber: 'Bara risiko!', combo: n => `Kombo bara ×${n}`,
-    fork: 'Cabang di depan: teal = aman · oranye = bara, kuras lebih cepat',
+    brazier: 'Kehangatan pulih ke 100%', crack: r => `Es retak! −${r} hangat/dtk`,
+    ember: w => `+${w} hangat`, riskEmber: w => `Bara risiko! +${w} hangat`, combo: n => `Kombo bara ×${n}`,
+    fork: 'Cabang di depan: teal = aman (kuras ×0,82) · oranye = bara (kuras ×1,38)',
     surgeWarn: 'Aurora naik… siap-siap kumpulkan bara!',
-    surge: 'LONJAKAN AURORA — kuras lambat, skor bara dobel!',
+    surge: 'LONJAKAN AURORA — kuras −55%, skor bara ×2!',
+    surgePill: s => `✦ AURORA BARA ×2 · ${s} dtk`,
     deer: 'Roh rusa menunjukkan jalur aman',
-    nearMiss: p => `Nyaris kena +${p}!`, boulder: 'Bola es! -hangat', comboLabel: n => `KOMBO ×${n}`,
+    nearMiss: p => `Nyaris kena +${p}!`, boulder: w => `Bola es! −${w} hangat`, comboLabel: n => `KOMBO BARA ×${n}`,
     levelNames: ['Penyeberangan Pertama', 'Penyeberangan Angin', 'Pencairan Panjang'],
     levelGoal: 'Capai Kuil Pencairan sebelum kehangatanmu habis',
     tut: ['Dorong analog untuk berjalan ke cahaya kuil →', 'Ambil ◆ bara agar tetap hangat', 'Hindari es retak gelap — kurasnya cepat'],
@@ -386,11 +388,16 @@ scene.add(godRays);
 }
 
 // ---------- level definition ----------
+// Drain tuned from real phone play (29 Dec): L1 at 2.0/s froze 4/4 runs at
+// 48–63 s before the shrine even with active dashing. L1 is now forgiving
+// (1.15/s ≈ 87 s of base warmth, embers on top); L2/L3 keep real pressure.
 const LEVELS = [
-  { length: 84,  cracks: 7,  embers: 10, braziers: 1, drain: 2.0, wind: 0 },
-  { length: 112, cracks: 12, embers: 13, braziers: 2, drain: 2.45, wind: 1 },
-  { length: 140, cracks: 18, embers: 16, braziers: 2, drain: 2.9, wind: 1.7 }
+  { length: 84,  cracks: 7,  embers: 10, braziers: 1, drain: 1.15, wind: 0 },
+  { length: 112, cracks: 12, embers: 13, braziers: 2, drain: 1.9, wind: 1 },
+  { length: 140, cracks: 18, embers: 16, braziers: 2, drain: 2.35, wind: 1.7 }
 ];
+const CRACK_DRAIN_MULT = 2.6;   // was 3.1: crack penalty shown in toast/HUD
+const EMBER_WARMTH = 12, RISK_EMBER_WARMTH = 18, BOULDER_WARMTH_LOSS = 4;
 const PATH_HALF = 4.6;
 
 let world = null; // group rebuilt per level
@@ -1443,6 +1450,7 @@ const state = {
   heading: 0, walkPhase: 0, shake: 0, crackCd: 0, stepCd: 0,
   windT: 6, windDir: 0, windActive: 0, windWarn: 0, combo: 0, comboT: 0, camMode: 'follow',
   surgeT: 16, surgeWarn: 0, surgeActive: 0, heartCd: 0, audioCd: 0,
+  drainRate: LEVELS[0].drain, maxZ: 0, dashTrailCd: 0,
   stats: { embers: 0, bestCombo: 0, nearMiss: 0, boulderHits: 0 },
   best: +(localStorage.getItem('thawline-best') || 0)
 };
@@ -1452,6 +1460,22 @@ function toast(msg, ms = 1700) {
   const el = $('toast'); el.textContent = msg; el.style.opacity = 1;
   clearTimeout(toast._t); toast._t = setTimeout(() => el.style.opacity = 0, ms);
 }
+// A toast/banner from the previous run must never leak into a new run
+// (phone playtest 29 Dec: old toast visible at run start).
+function clearToast() {
+  clearTimeout(toast._t);
+  const el = $('toast'); el.textContent = ''; el.style.opacity = 0;
+}
+function clearBanner() {
+  clearTimeout(showBanner._t);
+  $('banner').classList.remove('on');
+}
+// Drain-rate number in the player's locale (ID uses a comma); 2 decimals
+// under 2/s so L1 reads exactly −1.15/s, 1 decimal above.
+const fmt1 = v => {
+  const s = v.toFixed(v < 2 ? 2 : 1);
+  return lang === 'id' ? s.replace('.', ',') : s;
+};
 function applyLang() {
   const t = T();
   $('menuSub').textContent = t.sub;
@@ -1473,6 +1497,10 @@ function updateHud() {
   $('score').textContent = Math.floor(state.score);
   $('levelPill').textContent = `◆ ${T().level} ${state.level + 1} / 3`;
   $('warmBar').style.width = Math.max(0, state.warmth) + '%';
+  // warmth + live drain rate as numbers, so every penalty is readable
+  $('warmLabel').textContent = state.mode === 'play'
+    ? `${T().warmth} ${Math.max(0, Math.round(state.warmth))}% · −${fmt1(state.drainRate)}/${lang === 'id' ? 'dtk' : 's'}`
+    : T().warmth;
   $('warmBar').style.filter = state.warmth < 28 ? 'hue-rotate(-32deg) saturate(1.5)' : '';
   $('warmWrap').classList.toggle('low', state.warmth < 28 && state.mode === 'play');
   $('warmBar').classList.toggle('surge', state.surgeActive > 0);
@@ -1484,6 +1512,14 @@ function updateHud() {
       $('comboLabel').textContent = T().comboLabel(Math.min(state.combo, 5));
       $('comboBar').style.width = Math.max(0, state.comboT / 6 * 100) + '%';
     }
+  }
+  // Aurora gets its OWN teal pill, distinct from the orange ember-combo
+  // meter (phone playtest: combo label during aurora read as one system).
+  const sp = $('surgePill');
+  if (sp) {
+    const on = state.mode === 'play' && state.surgeActive > 0;
+    sp.classList.toggle('on', on);
+    if (on) sp.textContent = T().surgePill(Math.ceil(state.surgeActive));
   }
 }
 function popScore() {
@@ -1505,7 +1541,11 @@ function startLevel(idx, keepScore = false) {
   state.pos.set(0, 0, 0); state.vel.set(0, 0, 0); state.heading = 0;
   state.windT = 7; state.windActive = 0; state.windWarn = 0; state.combo = 0; state.comboT = 0; state.shake = 0;
   state.surgeT = 16; state.surgeWarn = 0; state.surgeActive = 0; state.heartCd = 0;
+  state.drainRate = LEVELS[idx].drain; state.maxZ = 0; state.dashTrailCd = 0;
   state.stats = { embers: 0, bestCombo: 0, nearMiss: 0, boulderHits: 0 };
+  dashT = 0; dashCd = 0; updateDashBtn();
+  clearToast(); clearBanner();
+  $('hint').textContent = T().hint; $('hint').style.opacity = 1;
   clearFootCracks();
   deerState.x = 0; deerState.z = 9; deerState.told = false;
   state.mode = 'play';
@@ -1523,6 +1563,7 @@ function startLevel(idx, keepScore = false) {
 }
 function endGame(won) {
   state.mode = won ? 'win' : 'lose';
+  clearToast(); clearBanner();
   if (won) state.score += Math.round(state.warmth) * 2;
   if (state.score > state.best) {
     state.best = state.score;
@@ -1585,11 +1626,20 @@ for (const ev of ['pointerup', 'pointercancel']) {
   $('joy').addEventListener(ev, e => { if (e.pointerId === joyPointer) resetJoy(); });
 }
 let dashT = 0, dashCd = 0;
+const DASH_TIME = 0.5, DASH_COOLDOWN = 1.8;
+function updateDashBtn() {
+  const el = $('dash'); if (!el) return;
+  el.classList.toggle('cd', dashCd > 0);
+  el.classList.toggle('dashing', dashT > 0);
+  // conic sweep = cooldown remaining, readable at a glance on the button
+  el.style.setProperty('--cdp', (dashCd > 0 ? dashCd / DASH_COOLDOWN * 100 : 0) + '%');
+}
 function tryDash() {
   if (state.mode !== 'play' || dashCd > 0) return;
-  dashT = 0.42; dashCd = 2.4;
+  dashT = DASH_TIME; dashCd = DASH_COOLDOWN;
   Audio3.init(); Audio3.windGust();
-  burst(state.pos.clone().setY(1), 0x7df0ff, 26);
+  burst(state.pos.clone().setY(1), 0x7df0ff, 30);
+  updateDashBtn();
 }
 $('dash').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tryDash(); });
 addEventListener('keydown', e => { if (e.key === 'Shift' || e.key === ' ') tryDash(); });
@@ -1626,6 +1676,7 @@ $('againBtn').onclick = () => {
 };
 $('menuBtn').onclick = () => {
   state.mode = 'menu';
+  clearToast(); clearBanner(); updateHud();
   $('hud').style.display = 'none';
   $('hint').style.display = 'none';
   $('joy').classList.remove('on'); $('dash').classList.remove('on'); resetJoy();
@@ -1799,7 +1850,14 @@ function animate() {
 
   // flames flicker
   const flick = 0.92 + Math.sin(t * 13) * 0.06 + Math.sin(t * 29 + 1) * 0.05;
-  lanternLight.intensity = 27 * flick * (0.45 + state.warmth / 100 * 0.55);
+  lanternLight.intensity = 27 * flick * (0.45 + state.warmth / 100 * 0.55)
+    * (dashT > 0 ? 1.45 : 1); // dash flare
+  // dash FOV kick: speed you can feel, eases back out
+  const fovTarget = dashT > 0 ? 69 : 62;
+  if (Math.abs(camera.fov - fovTarget) > 0.05) {
+    camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 7);
+    camera.updateProjectionMatrix();
+  }
   lanternFlame.scale.setScalar(flick);
   if (shrineFlame) shrineFlame.scale.setScalar(0.96 + Math.sin(t * 9) * 0.07);
   for (const b of braziers) {
@@ -2002,11 +2060,22 @@ function stepGame(dt) {
     if (state.heartCd <= 0) { Audio3.heartbeat(); state.heartCd = 0.95; }
   }
   const iv = inputVector();
+  // Phone thumbs rarely push the stick to full tilt: any deliberate push
+  // walks at >=55% speed (direction still fully analog).
+  const ivLen = iv.length();
+  if (ivLen > 0.12 && ivLen < 0.55) iv.multiplyScalar(0.55 / ivLen);
   const onCrack = cracks.some(c =>
     Math.pow((state.pos.x - c.x) / c.rx, 2) + Math.pow((state.pos.z - c.z) / c.rz, 2) < 1);
   dashT = Math.max(0, dashT - dt); dashCd = Math.max(0, dashCd - dt);
-  $('dash').classList.toggle('cd', dashCd > 0);
-  const speed = (onCrack ? 3.4 : 7.2) * (dashT > 0 ? 1.95 : 1);
+  updateDashBtn();
+  if (dashT > 0) { // visible dash trail behind the lantern
+    state.dashTrailCd -= dt;
+    if (state.dashTrailCd <= 0) {
+      state.dashTrailCd = 0.045;
+      burst(state.pos.clone().setY(0.9), 0x7df0ff, 7);
+    }
+  }
+  const speed = (onCrack ? 4.2 : 7.2) * (dashT > 0 ? 1.95 : 1);
   // camera looks toward -z, so screen-right is world -x
   const desired = new THREE.Vector3(-iv.x * speed, 0, -iv.y * speed);
   if (state.windActive > 0) {
@@ -2068,13 +2137,13 @@ function stepGame(dt) {
     if (d < 1.28 && b.hitCd <= 0) {
       b.hitCd = 1.6; b.nearDone = true;
       state.stats.boulderHits++;
-      state.warmth = Math.max(1, state.warmth - 5);
+      state.warmth = Math.max(1, state.warmth - BOULDER_WARMTH_LOSS);
       state.vel.x += (dx >= 0 ? 1 : -1) * 6.5;
       state.vel.z -= 2.2;
       state.shake = Math.max(state.shake, 0.34);
       state.combo = 0; state.comboT = 0;
       burst(state.pos.clone().setY(1), 0xd6ecfa, 34);
-      toast(T().boulder, 1100); Audio3.thud();
+      toast(T().boulder(BOULDER_WARMTH_LOSS), 1100); Audio3.thud();
     } else if (!b.nearDone && d >= 1.28 && d < 2.05 && state.vel.length() > 4.5) {
       b.nearDone = true;
       state.stats.nearMiss++;
@@ -2106,13 +2175,15 @@ function stepGame(dt) {
     state.stepCd -= dt;
     if (state.stepCd <= 0) { Audio3.step(); state.stepCd = 0.34; }
   }
-  // warmth drain (aurora surge slows it: gather window)
-  state.warmth -= L.drain * dt * (onCrack ? 3.1 : 1) * laneDrain
+  // warmth drain (aurora surge slows it: gather window); the live rate is
+  // shown in the HUD label and in the crack toast, as a number.
+  state.drainRate = L.drain * (onCrack ? CRACK_DRAIN_MULT : 1) * laneDrain
     * (state.surgeActive > 0 ? 0.45 : 1);
+  state.warmth -= state.drainRate * dt;
   state.crackCd -= dt;
   if (onCrack && state.crackCd <= 0) {
     Audio3.crack(); state.shake = Math.max(state.shake, 0.16);
-    toast(T().crack, 900); state.crackCd = 1.15;
+    toast(T().crack(fmt1(state.drainRate)), 900); state.crackCd = 1.15;
   }
   // embers
   for (const em of embers) {
@@ -2130,12 +2201,14 @@ function stepGame(dt) {
       state.stats.bestCombo = Math.max(state.stats.bestCombo, state.combo);
       state.comboT = 6;
       const mult = Math.min(state.combo, 5);
-      state.warmth = Math.min(100, state.warmth + (em.risk ? 16 : 9));
+      const gain = em.risk ? RISK_EMBER_WARMTH : EMBER_WARMTH;
+      state.warmth = Math.min(100, state.warmth + gain);
       state.score += (em.risk ? 90 : 50) * mult * (state.surgeActive > 0 ? 2 : 1);
       popScore();
       burst(new THREE.Vector3(em.x, 0.95, em.z), em.risk ? 0xff7030 : 0xffb050, em.risk ? 38 : 24);
-      if (em.risk) { toast(T().riskEmber, 1100); state.shake = Math.max(state.shake, 0.1); }
-      else if (state.combo >= 2) toast(T().combo(mult), 1000);
+      if (em.risk) { toast(T().riskEmber(gain), 1100); state.shake = Math.max(state.shake, 0.1); }
+      else if (state.combo >= 2) toast(`${T().combo(mult)} · +${gain}`, 1000);
+      else toast(T().ember(gain), 800);
       Audio3.ember(state.combo);
     }
   }
@@ -2149,7 +2222,13 @@ function stepGame(dt) {
     }
   }
   if (state.comboT > 0) { state.comboT -= dt; if (state.comboT <= 0) state.combo = 0; }
-  state.score += dt * 2; // distance survival trickle, rounded in HUD via floor below
+  // Score comes ONLY from actions: embers, near-miss, brazier, and real
+  // forward progress (+2 per new metre toward the shrine; standing still
+  // or back-and-forth farming earns nothing). No idle time trickle.
+  if (state.pos.z > state.maxZ) {
+    state.score += (state.pos.z - state.maxZ) * 2;
+    state.maxZ = state.pos.z;
+  }
   $('score').textContent = Math.floor(state.score);
   updateHud();
   if (state.pos.z >= L.length + 1.2) { state.score = Math.floor(state.score); endGame(true); }
@@ -2185,6 +2264,9 @@ window.__QA__ = {
     boulders: boulders.map(b => ({ x: +b.x.toFixed(2), z: b.z })),
     footActive: footPool.filter(f => f.age < f.life).length,
     comboT: +state.comboT.toFixed(2),
+    dashT: +dashT.toFixed(2), dashCd: +dashCd.toFixed(2),
+    drainRate: +state.drainRate.toFixed(2), maxZ: +state.maxZ.toFixed(2),
+    time: +state.time.toFixed(1), levelLength: curLevel.length,
     pos: { x: +state.pos.x.toFixed(2), z: +state.pos.z.toFixed(2) }
   }),
   setCam: m => { state.camMode = m; },
@@ -2193,6 +2275,7 @@ window.__QA__ = {
   cracks: () => cracks.map(c => ({...c})),
   forks: () => forks.map(f => ({...f})),
   embersLeft: () => embers.filter(e => !e.taken).length,
+  embers: () => embers.filter(e => !e.taken).map(e => ({ x: +e.x.toFixed(2), z: +e.z.toFixed(2), risk: !!e.risk })),
   riskEmbers: () => embers.filter(e => e.risk && !e.taken).map(e => ({ x: e.x, z: e.z })),
   setQuality: name => { const i = QUALITY_TIERS.findIndex(t => t.name === name); if (i >= 0) applyQuality(i); return QUALITY_TIERS[quality.idx].name; }
 };
