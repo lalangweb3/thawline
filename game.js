@@ -1913,7 +1913,8 @@ function stepGame(dt) {
   const onCrack = cracks.some(c =>
     Math.pow((state.pos.x - c.x) / c.rx, 2) + Math.pow((state.pos.z - c.z) / c.rz, 2) < 1);
   const speed = onCrack ? 3.1 : 6.4;
-  const desired = new THREE.Vector3(iv.x * speed, 0, -iv.y * speed);
+  // camera looks toward -z, so screen-right is world -x
+  const desired = new THREE.Vector3(-iv.x * speed, 0, -iv.y * speed);
   if (state.windActive > 0) {
     desired.x += state.windDir * L.wind * 2.6;
     state.windActive -= dt;
