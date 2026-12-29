@@ -55,6 +55,8 @@
   #dash::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(4,16,30,.62) var(--cdp,0%),transparent 0);pointer-events:none}
   #dash span{position:relative;z-index:1}
   #dash.cd{opacity:.75}
+  #dash.prompt{animation:dashPulse .7s ease-in-out infinite alternate}
+  @keyframes dashPulse{from{transform:scale(1)}to{transform:scale(1.13);box-shadow:0 0 0 7px rgba(125,240,255,.5),0 6px 38px rgba(60,200,255,1)}}
   #dash.dashing{box-shadow:0 0 0 5px rgba(125,240,255,.45),0 6px 34px rgba(60,200,255,.95);transform:scale(1.07)}
   #dash:active{transform:scale(.93)}
   #surgePill{position:fixed;left:50%;top:calc(198px + env(safe-area-inset-top));transform:translateX(-50%) scale(.9);z-index:6;white-space:nowrap;background:rgba(4,40,38,.78);border:1px solid rgba(81,255,216,.75);color:#a8ffe9;border-radius:999px;padding:6px 16px;font-size:15px;font-weight:700;letter-spacing:.1em;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
@@ -123,6 +125,6 @@
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./game.js?v=fun6"></script>
+<script type="module" src="./game.js?v=fun7"></script>
 </body>
 </html>

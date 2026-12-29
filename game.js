@@ -23,7 +23,7 @@ const STR = {
     nearMiss: p => `Near miss +${p}!`, boulder: w => `Ice boulder! −${w} warmth`, comboLabel: n => `EMBER COMBO ×${n}`,
     levelNames: ['First Crossing', 'Wind Crossing', 'The Long Thaw'],
     levelGoal: 'Reach the Thaw Shrine before your warmth runs out',
-    tut: ['Push the analog stick to walk toward the shrine light →', 'Collect ◆ embers to stay warm', 'Avoid dark cracked ice — it drains fast'],
+    tut: ['Push the analog stick to walk toward the shrine light →', 'Follow the light pillar — chain ◆ embers for combo!', 'Tap DASH to sprint through the gap!', 'Avoid dark cracked ice — it drains fast'],
     stats: (time, em, total, combo, warm) => `Time ${time}s · Embers ${em}/${total} · Best combo ×${combo} · Warmth left ${warm}%`
   },
   id: {
@@ -47,7 +47,7 @@ const STR = {
     nearMiss: p => `Nyaris kena +${p}!`, boulder: w => `Bola es! −${w} hangat`, comboLabel: n => `KOMBO BARA ×${n}`,
     levelNames: ['Penyeberangan Pertama', 'Penyeberangan Angin', 'Pencairan Panjang'],
     levelGoal: 'Capai Kuil Pencairan sebelum kehangatanmu habis',
-    tut: ['Dorong analog untuk berjalan ke cahaya kuil →', 'Ambil ◆ bara agar tetap hangat', 'Hindari es retak gelap — kurasnya cepat'],
+    tut: ['Dorong analog untuk berjalan ke cahaya kuil →', 'Ikuti pilar cahaya — rangkai ◆ bara untuk kombo!', 'Ketuk DASH untuk sprint melewati celah!', 'Hindari es retak gelap — kurasnya cepat'],
     stats: (time, em, total, combo, warm) => `Waktu ${time} dtk · Bara ${em}/${total} · Kombo terbaik ×${combo} · Sisa hangat ${warm}%`
   }
 };
@@ -288,7 +288,7 @@ photoTwig.wrapS = photoTwig.wrapT = THREE.ClampToEdgeWrapping;
 
 // ---------- sky, aurora, stars ----------
 const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(220, 14, 10),
+  new THREE.SphereGeometry(220, 12, 8),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { uTime: { value: 0 } },
@@ -327,14 +327,11 @@ const auroraMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, fade*(0.20+band*0.34)*rays*(1.0+uBoost*1.15));
     }`
 });
-const auroraMeshes = [];
-for (let i = 0; i < 3; i++) {
-  const a = new THREE.Mesh(new THREE.PlaneGeometry(200, 34, 24, 1), auroraMat);
-  a.position.set([-38, 18, 55][i], 34 + i * 8, 105 + i * 22);
-  a.rotation.y = [-0.3, 0.05, 0.4][i];
-  a.renderOrder = -1;
-  scene.add(a); auroraMeshes.push(a);
-}
+const auroraMesh = mergedMesh([0, 1, 2].map(i =>
+  [new THREE.PlaneGeometry(200, 34, 24, 1), [-38, 18, 55][i], 34 + i * 8, 105 + i * 22,
+   0, [-0.3, 0.05, 0.4][i], 0]), auroraMat); // 3 ribbons, 1 draw call
+auroraMesh.renderOrder = -1;
+scene.add(auroraMesh);
 // layered ground mist (fake volumetric): soft sprites drifting over the ice
 const mistTex = (() => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -348,28 +345,24 @@ const mistTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const fogSprites = [];
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 2; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
     map: mistTex, transparent: true, opacity: 0.5 + (i % 3) * 0.16,
     depthWrite: false
   }));
-  sp.scale.set(34 + (i % 4) * 9, 7.5 + (i % 3) * 2.2, 1);
+  sp.scale.set(42 + (i % 4) * 10, 8.5 + (i % 3) * 2.2, 1);
   sp.position.set((i % 2 ? -1 : 1) * (3 + (i * 7) % 11), 1.5 + (i % 3) * 0.9, i * 17 - 6);
   sp.userData.phase = i * 1.37;
   scene.add(sp); fogSprites.push(sp);
 }
 // simple god-ray shafts slanting from the moon side through the pines
-const godRays = new THREE.Group();
-for (let i = 0; i < 2; i++) {
-  const ray = new THREE.Mesh(new THREE.ConeGeometry(3.2 + i * 1.4, 46, 8, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0xbfdcff, transparent: true, opacity: 0.045 + i * 0.012,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
-    }));
-  ray.position.set(-16 + i * 13, 17, 34 + i * 26);
-  ray.rotation.z = 0.52; ray.rotation.x = 0.18;
-  godRays.add(ray);
-}
+const godRays = mergedMesh([0, 1].map(i =>
+  [new THREE.ConeGeometry(3.2 + i * 1.4, 46, 8, 1, true),
+   -16 + i * 13, 17, 34 + i * 26, 0.18, 0, 0.52]),
+  new THREE.MeshBasicMaterial({
+    color: 0xbfdcff, transparent: true, opacity: 0.05,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+  })); // 2 shafts, 1 draw call
 scene.add(godRays);
 { // stars
   const n = 450, pos = new Float32Array(n * 3);
@@ -422,7 +415,7 @@ function buildWorld(levelIdx) {
   seed = 1000 + levelIdx * 777;
 
   // ice path (slightly domed edges via vertex lift)
-  const iceGeo = new THREE.PlaneGeometry(PATH_HALF * 2 + 3, L.length + 26, 10, 30);
+  const iceGeo = new THREE.PlaneGeometry(PATH_HALF * 2 + 3, L.length + 26, 8, 24);
   const ip = iceGeo.attributes.position;
   for (let i = 0; i < ip.count; i++) {
     const x = ip.getX(i);
@@ -481,7 +474,7 @@ function buildWorld(levelIdx) {
     roughnessMap: photoSnowRough, roughness: 1, color: 0x93a9c2
   });
   for (const side of [-1, 1]) {
-    const bankGeo = new THREE.PlaneGeometry(46, L.length + 60, 10, 26);
+    const bankGeo = new THREE.PlaneGeometry(46, L.length + 60, 8, 20);
     const bp = bankGeo.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       const x = bp.getX(i), y = bp.getY(i);
@@ -576,7 +569,9 @@ function buildWorld(levelIdx) {
         const pitch = -0.42 + f * 0.85 + (rnd() - .5) * 0.22; // droop low, lift high
         dir.set(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)).normalize();
         q.setFromUnitVectors(up, dir);
-        m4.compose(v.set(x, wy, z), q, sc.set(s, blen, s));
+        // far LOD: branch cylinders invisible at distance, cards carry it
+        if (farF > 0.7) m4.compose(v.set(x, wy, z), q, sc.set(0.0001, 0.0001, 0.0001));
+        else m4.compose(v.set(x, wy, z), q, sc.set(s, blen, s));
         branches.setMatrixAt(idx, m4);
         // twig card laid along the outer 2/3 of the branch, random roll
         bx.crossVectors(up, dir);
@@ -588,7 +583,7 @@ function buildWorld(levelIdx) {
         const cw = (1.45 - f * 0.4) * s * sparse * (0.9 + rnd() * 0.5);
         // two layered cards on lower/mid whorls (offset roll + snowier tint
         // on the upper layer), one on top whorls — denser, brighter canopy
-        const layers = k < 3 ? 2 : 1;
+        const layers = k < 3 && farF < 0.55 ? 2 : 1; // far LOD: 1 card layer
         for (let lay = 0; lay < layers; lay++) {
           const q2 = q.clone();
           if (lay) q2.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, 1.15 + rnd() * 0.5));
@@ -731,7 +726,7 @@ function buildWorld(levelIdx) {
   {
     // jagged polygon crack outline (shared geometry, per-instance scale/rot
     // still varies): radius noise per angle kills the perfect-ellipse read
-    const jag = (inner, outer, seg = 18) => {
+    const jag = (inner, outer, seg = 14) => {
       const posA = [], uvA = [], idxA = [];
       const radii = Array.from({ length: seg }, () => 0.72 + rnd() * 0.5);
       for (let i = 0; i <= seg; i++) {
@@ -843,6 +838,12 @@ function buildWorld(levelIdx) {
       x = THREE.MathUtils.clamp(c.x + Math.cos(a) * c.rx * 0.55, -PATH_HALF + 0.5, PATH_HALF - 0.5);
       z = c.z + Math.sin(a) * c.rz * 0.55;
     }
+    // opening arc (L1): first 3 embers form a gentle S-curve in the first
+    // 16 m so the first 15 s teach chaining with a guaranteed combo, not luck
+    if (levelIdx === 0 && i < 3) {
+      const arc = [[-1.2, 6], [0.9, 11], [-0.6, 16]][i];
+      x = arc[0]; z = arc[1];
+    }
     // fork bonus: embers 1,2 (and 5,6 on L3) move to the orange lane
     let forkRisk = false;
     if (forks.length && !risk) {
@@ -888,17 +889,16 @@ function buildWorld(levelIdx) {
     const trackMat = new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true,
       opacity: 0.16, depthWrite: false });
     const trackParts = [];
+    const bMesh = new THREE.InstancedMesh(bGeo, bMat, count); // 1 call + 1 shadow
+    bMesh.castShadow = bMesh.receiveShadow = true;
+    bMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    world.add(bMesh);
     for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(bGeo, bMat);
-      mesh.castShadow = mesh.receiveShadow = true;
       const z = 20 + (L.length - 34) * (i + 0.5) / count;
       const bs = 0.82 + rnd() * 0.5; // size variety: read the big ones early
-      mesh.scale.setScalar(bs);
-      mesh.position.set(0, 0.78 * bs, z);
-      world.add(mesh);
       // faint worn track across the ice: crossing line telegraphed (merged, 1 call)
       trackParts.push([new THREE.PlaneGeometry(PATH_HALF * 2 - 0.6, 0.5), 0, 0.035, z, -Math.PI / 2, 0, 0]);
-      boulders.push({ mesh, z, x: 0, prevX: 0, phase: rnd() * 6.28, r: 0.78 * bs,
+      boulders.push({ mesh: bMesh, idx: i, bs, rotZ: 0, z, x: 0, prevX: 0, phase: rnd() * 6.28, r: 0.78 * bs,
         speed: 0.5 + levelIdx * 0.14 + rnd() * 0.34, amp: PATH_HALF - 0.9,
         hitCd: 0, nearDone: false });
     }
@@ -976,7 +976,7 @@ function makeBrazier() {
       -Math.sin(a) * 0.38, 0, Math.cos(a) * 0.38]);
   }
   const bowl = mergedMesh(ironParts, iron);
-  bowl.castShadow = true; g.add(bowl);
+  g.add(bowl); // small: no shadow call
   const coals = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 5),
     new THREE.MeshStandardMaterial({ color: 0x38160a, emissive: 0xff4400, emissiveIntensity: 1.1, roughness: 1 }));
   coals.scale.y = 0.4; coals.position.y = 1.22; g.add(coals);
@@ -1007,7 +1007,7 @@ function makeShrine() {
   snowParts.push([new THREE.BoxGeometry(6.6, 0.16, 0.6), 0, 4.84, 0]);
   const pillars = mergedMesh(stoneParts, stone);
   pillars.castShadow = pillars.receiveShadow = true; g.add(pillars);
-  const beams = mergedMesh(woodParts, wood); beams.castShadow = true; g.add(beams);
+  const beams = mergedMesh(woodParts, wood); g.add(beams);
   g.add(mergedMesh(snowParts, snowM));
   // great lantern hanging in the gate
   const lampParts = [
@@ -1068,7 +1068,7 @@ let lanternLight, lanternFlame, scarf, robeMesh, armL, armR, foreL, foreR,
     [new THREE.BoxGeometry(0.3, 0.36, 0.15), -0.4, 0.82, -0.24, 0.1, 0.55, 0.16],
     [new THREE.BoxGeometry(0.32, 0.14, 0.17), -0.4, 0.98, -0.24, 0.1, 0.55, 0.16]
   ], leatherMat);
-  leather.castShadow = true; player.add(leather);
+  leather.castShadow = false; player.add(leather);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.04),
     new THREE.MeshStandardMaterial({ color: 0xd8a84a, metalness: 0.85, roughness: 0.35 }));
   buckle.position.set(0, 0.94, 0.29); player.add(buckle);
@@ -1080,7 +1080,7 @@ let lanternLight, lanternFlame, scarf, robeMesh, armL, armR, foreL, foreR,
     side: THREE.DoubleSide
   }));
   cloak.position.set(0, 0.98, -0.3); cloak.rotation.x = 0.16;
-  cloak.castShadow = true; player.add(cloak);
+  cloak.castShadow = false; player.add(cloak);
   // fur trim down both cloak edges + hem: readable silhouette from behind
   const cloakTrim = mergedMesh([
     [new THREE.BoxGeometry(0.07, 0.94, 0.05), -0.37, 0, -0.02, 0, 0, 0.1],
@@ -1143,11 +1143,11 @@ let lanternLight, lanternFlame, scarf, robeMesh, armL, armR, foreL, foreR,
     upper.position.y = -0.19; upper.castShadow = true; pivot.add(upper);
     const elbow = new THREE.Group(); elbow.position.y = -0.39; pivot.add(elbow);
     const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.36, 9), robeMat);
-    fore.position.y = -0.17; fore.castShadow = true; elbow.add(fore);
+    fore.position.y = -0.17; elbow.add(fore);
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.04, 7, 12), furMat);
     cuff.rotation.x = Math.PI / 2; cuff.position.y = -0.33; elbow.add(cuff);
     const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.095, 11, 9), mittenMat);
-    mitten.scale.set(0.9, 1.18, 0.9); mitten.position.y = -0.43; mitten.castShadow = true;
+    mitten.scale.set(0.9, 1.18, 0.9); mitten.position.y = -0.43;
     elbow.add(mitten);
     player.add(pivot);
     return [pivot, elbow];
@@ -1879,7 +1879,7 @@ function animate() {
   const t = elapsed;
   sky.material.uniforms.uTime.value = t;
   auroraMat.uniforms.uTime.value = t;
-  for (const a of auroraMeshes) a.position.z = state.pos.z + 105 + auroraMeshes.indexOf(a) * 22;
+  auroraMesh.position.z = state.pos.z;
   for (const sp of fogSprites) {
     sp.position.x += Math.sin(t * 0.14 + sp.userData.phase) * dt * 0.55
       + (state.windActive > 0 ? state.windDir * dt * 2.2 : 0);
@@ -1951,7 +1951,7 @@ function animate() {
   surgeRing.scale.set(srS, srS, 1);
   // chain beacon on the next ember while combo/surge lives
   {
-    const chainOn = state.mode === 'play' && (state.combo >= 1 && state.comboT > 0 || state.surgeActive > 0);
+    const chainOn = state.mode === 'play' && (state.combo >= 1 && state.comboT > 0 || state.surgeActive > 0 || (state.level === 0 && state.time < 15)); // opening guide pillar
     let next = null, nd = 1e9;
     if (chainOn) for (const em of embers) {
       if (em.taken || em.z < state.pos.z - 2) continue;
@@ -2025,12 +2025,21 @@ function animate() {
     emberHalos.geometry.attributes.position.needsUpdate = true;
   }
   // rolling boulders cross the corridor; rotation matches travel
-  for (const b of boulders) {
-    b.prevX = b.x;
-    b.x = Math.sin(t * b.speed + b.phase) * b.amp;
-    b.mesh.position.x = b.x;
-    b.mesh.rotation.z -= (b.x - b.prevX) / (b.r || 0.78);
-    b.mesh.rotation.x = Math.sin(b.phase) * 0.4;
+  {
+    const bm = animate._bm || (animate._bm = new THREE.Matrix4());
+    const bq = animate._bq || (animate._bq = new THREE.Quaternion());
+    const be = animate._be || (animate._be = new THREE.Euler());
+    const bv = animate._bv || (animate._bv = new THREE.Vector3());
+    const bsv = animate._bsv || (animate._bsv = new THREE.Vector3());
+    for (const b of boulders) {
+      b.prevX = b.x;
+      b.x = Math.sin(t * b.speed + b.phase) * b.amp;
+      b.rotZ -= (b.x - b.prevX) / (b.r || 0.78);
+      be.set(Math.sin(b.phase) * 0.4, 0, b.rotZ); bq.setFromEuler(be);
+      bm.compose(bv.set(b.x, b.r, b.z), bq, bsv.setScalar(b.bs));
+      b.mesh.setMatrixAt(b.idx, bm);
+    }
+    if (boulders.length) boulders[0].mesh.instanceMatrix.needsUpdate = true;
   }
   // foot-crack rings grow fast, then shrink/fade out
   {
@@ -2177,11 +2186,14 @@ function stepGame(dt) {
   state.time += dt;
   // tutorial first 15 s of level 1: one clear instruction at a time
   if (state.level === 0 && state.time < 16) {
-    const idx = state.time < 5 ? 0 : state.time < 10 ? 1 : 2;
+    // progress-driven: walk -> chain embers -> dash -> cracks
+    const idx = state.stats.embers >= 2 ? (state.time < 11 ? 2 : 3)
+      : state.pos.z > 3.5 ? 1 : 0;
+    $('dash').classList.toggle('prompt', idx === 2 && dashCd <= 0);
     const txt = T().tut[idx];
     if ($('hint').textContent !== txt) $('hint').textContent = txt;
     $('hint').style.opacity = state.time > 14.5 ? 0 : 1;
-  } else if (state.level === 0) $('hint').style.opacity = 0;
+  } else if (state.level === 0) { $('hint').style.opacity = 0; $('dash').classList.remove('prompt'); }
   // aurora surge event: 3 s telegraph, then 7 s slow drain + double embers
   if (state.surgeActive > 0) {
     state.surgeActive -= dt;

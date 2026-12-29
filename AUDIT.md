@@ -179,3 +179,36 @@ Balance fun5 dipertahankan: drain L1 tetap 1,15/dtk, skor hanya aksi.
 - Skor TIDAK naik: tetap 87/90 Muse, veto visual photorealistic aktif,
   total terkunci 75/100, Kunci Manusia 0/10. Link uji ?v=fun6.
   Tanpa publish/submit/video.
+
+## Putaran 10 — fun 15 detik pertama + headroom performa (29 Des 2026)
+Tenggat terdekat Jamango 30 Des 22:00 WIB (HTML5 prototipe, rebuild editor
+keputusan Yoga terpisah). Balance fun5/fun6 dipertahankan.
+- **Opening arc L1**: 3 bara pertama kurva-S tetap z=6/11/16 m
+  (x −1,2/+0,9/−0,6) — kombo pertama terjamin di 15 dtk pertama, bukan
+  acak. Beacon pilar cahaya menyala sejak start L1 s.d. 15 dtk sebagai
+  pemandu rute (sebelumnya hanya saat kombo/aurora hidup).
+- **Tutorial berbasis progres** (bukan jam): jalan → rangkai bara →
+  prompt DASH (hint + tombol DASH berdenyut `.prompt`) setelah 2 bara →
+  es retak. EN/ID.
+- **Headroom L3 medium**: fun6 terukur ulang 33.076 tris/133 calls
+  (lewat anggaran ≤32k/≤120) → **31.189 tris/117 calls** QA fun7
+  (mobile 800×360; ukur mandiri 31.191/118, beda napas terlihat).
+  L1 medium 27.808/109. Cara tanpa regresi visual terlihat di
+  screenshot fun7-opening/l3-mobile: bola es InstancedMesh (5+5 shadow
+  → 1+1 call), aurora 3 pita digabung 1 call, godrays 2 kerucut
+  digabung 1 call, kabut 3→2 sprite lebih besar, LOD pohon jauh
+  (farF>0,55 satu lapis kartu; >0,7 tanpa silinder cabang), segmen
+  bank/ice/sky/crack-jag dipangkas, castShadow bagian kecil pemain/
+  tungku/beam dimatikan (robe/skirt/head/hood/upper/thigh/boot +
+  blob tetap grounding).
+- QA qa/fun7.cjs exit 0 error 0: opening arc/beacon/prompt DASH,
+  banner/hint overlap 0, skor diam 0, drain 1,15, toast berangka+reset,
+  label aurora/kombo, chain beacon on/off (off setelah t=20, lewat
+  pemandu pembuka), angin L1, near-miss juice, dash feedback, L3
+  headroom, bot sentuh analog+DASH MENANG L1 17,8 dtk game, sisa
+  hangat 96,7%, 10 bara, nearMiss 9, kena bola 1. Screenshot
+  fun7-opening/gameplay/beacon-combo/dash/l3-mobile/win.
+- Skor TIDAK naik: tetap 87/90 Muse, veto visual photorealistic aktif,
+  total terkunci 75/100, Kunci Manusia 0/10. Sisa +3 tetap hanya uji
+  manusia Yoga (FPS/sentuh, fun, audio). Link uji ?v=fun7.
+  Tanpa publish/submit/video.
