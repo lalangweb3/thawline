@@ -5,8 +5,8 @@ const STR = {
   en: {
     sub: 'The lake froze overnight. Carry the last lantern across the cracking ice and wake the Thaw Shrine before your warmth runs out.',
     play: '▶ PLAY', again: '↻ PLAY AGAIN', next: '▶ NEXT CROSSING', menu: 'Menu',
-    howto: '<b>Drag</b> to walk · <b>WASD / arrows</b><br>Collect <b>embers</b> for warmth · <b>Braziers</b> refill you<br>Dark <b>cracked ice</b> drains warmth fast. Big <b>risk embers</b> near cracks pay more — chain embers for combo score! At a <b>fork</b>, teal is safe, orange pays embers but drains faster. Follow the <b>spirit deer</b> for the safe line; when the <b>aurora surges</b>, drain slows and ember score doubles!',
-    hint: 'Drag to walk · follow the lantern light →',
+    howto: '<b>Analog stick</b> (bottom-left) or drag to walk · <b>WASD / arrows</b><br>Collect <b>embers</b> for warmth · <b>Braziers</b> refill you<br>Dark <b>cracked ice</b> drains warmth fast. Big <b>risk embers</b> near cracks pay more — chain embers for combo score! At a <b>fork</b>, teal is safe, orange pays embers but drains faster. Follow the <b>spirit deer</b> for the safe line; when the <b>aurora surges</b>, drain slows and ember score doubles!',
+    hint: 'Use the analog stick to walk · follow the lantern light →',
     warmth: 'WARMTH', level: 'Level', best: s => `Best score: ${s}`,
     win: 'THE THAW WAKES', winSub: (s, l) => `You crossed Level ${l} with warmth to spare.<br>Score: <b>${s}</b>`,
     winAll: 'SPRING RETURNS', winAllSub: s => `All three crossings done. The lake sings again.<br>Final score: <b>${s}</b>`,
@@ -21,14 +21,14 @@ const STR = {
     deer: 'The spirit deer shows the safe line',
     levelNames: ['First Crossing', 'Wind Crossing', 'The Long Thaw'],
     levelGoal: 'Reach the Thaw Shrine before your warmth runs out',
-    tut: ['Drag to walk toward the shrine light →', 'Collect ◆ embers to stay warm', 'Avoid dark cracked ice — it drains fast'],
+    tut: ['Push the analog stick to walk toward the shrine light →', 'Collect ◆ embers to stay warm', 'Avoid dark cracked ice — it drains fast'],
     stats: (time, em, total, combo, warm) => `Time ${time}s · Embers ${em}/${total} · Best combo ×${combo} · Warmth left ${warm}%`
   },
   id: {
     sub: 'Danau membeku semalam. Antar lantern terakhir melintasi es yang retak dan bangunkan Kuil Pencairan sebelum kehangatanmu habis.',
     play: '▶ MAIN', again: '↻ MAIN LAGI', next: '▶ PENYEBERANGAN BERIKUTNYA', menu: 'Menu',
-    howto: '<b>Seret</b> untuk berjalan · <b>WASD / panah</b><br>Ambil <b>bara</b> untuk kehangatan · <b>Tungku</b> mengisi penuh<br><b>Es retak</b> gelap menguras kehangatan. <b>Bara risiko</b> besar dekat retakan memberi lebih — rangkai bara untuk skor kombo! Di <b>cabang</b>, teal aman, oranye memberi bara tapi menguras lebih cepat. Ikuti <b>roh rusa</b> untuk jalur aman; saat <b>aurora melonjak</b>, kuras melambat dan skor bara dobel!',
-    hint: 'Seret untuk berjalan · ikuti cahaya lantern →',
+    howto: '<b>Analog</b> kiri bawah atau seret untuk berjalan · <b>WASD / panah</b><br>Ambil <b>bara</b> untuk kehangatan · <b>Tungku</b> mengisi penuh<br><b>Es retak</b> gelap menguras kehangatan. <b>Bara risiko</b> besar dekat retakan memberi lebih — rangkai bara untuk skor kombo! Di <b>cabang</b>, teal aman, oranye memberi bara tapi menguras lebih cepat. Ikuti <b>roh rusa</b> untuk jalur aman; saat <b>aurora melonjak</b>, kuras melambat dan skor bara dobel!',
+    hint: 'Pakai analog untuk berjalan · ikuti cahaya lantern →',
     warmth: 'KEHANGATAN', level: 'Level', best: s => `Skor terbaik: ${s}`,
     win: 'PENCAIRAN BANGKIT', winSub: (s, l) => `Kamu menyeberangi Level ${l} dengan sisa kehangatan.<br>Skor: <b>${s}</b>`,
     winAll: 'MUSIM SEMI KEMBALI', winAllSub: s => `Tiga penyeberangan selesai. Danau bernyanyi lagi.<br>Skor akhir: <b>${s}</b>`,
@@ -43,7 +43,7 @@ const STR = {
     deer: 'Roh rusa menunjukkan jalur aman',
     levelNames: ['Penyeberangan Pertama', 'Penyeberangan Angin', 'Pencairan Panjang'],
     levelGoal: 'Capai Kuil Pencairan sebelum kehangatanmu habis',
-    tut: ['Seret untuk berjalan ke cahaya kuil →', 'Ambil ◆ bara agar tetap hangat', 'Hindari es retak gelap — kurasnya cepat'],
+    tut: ['Dorong analog untuk berjalan ke cahaya kuil →', 'Ambil ◆ bara agar tetap hangat', 'Hindari es retak gelap — kurasnya cepat'],
     stats: (time, em, total, combo, warm) => `Waktu ${time} dtk · Bara ${em}/${total} · Kombo terbaik ×${combo} · Sisa hangat ${warm}%`
   }
 };
@@ -1460,6 +1460,7 @@ function startLevel(idx, keepScore = false) {
   $('pauseScreen').classList.add('hidden');
   $('hint').style.display = '';
   $('hud').style.display = '';
+  $('joy').classList.add('on');
   updateHud();
 }
 function endGame(won) {
@@ -1477,6 +1478,7 @@ function endGame(won) {
   $('againBtn').textContent = won && !last ? t.next : t.again;
   $('endScreen').classList.remove('hidden');
   $('hint').style.display = 'none';
+  $('joy').classList.remove('on'); resetJoy();
   if (won) { Audio3.win(); burst(state.pos.clone().setY(2), 0xffd27a, 60); }
   else Audio3.lose();
   updateHud(); applyLangBest();
@@ -1494,6 +1496,36 @@ addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 let drag = null;
 const dragVec = new THREE.Vector2();
+const joyVec = new THREE.Vector2();
+let joyPointer = null;
+function resetJoy() {
+  joyPointer = null; joyVec.set(0, 0);
+  const knob = $('joyKnob');
+  if (knob) knob.style.transform = 'translate(-50%,-50%)';
+}
+function joyMove(e) {
+  const r = $('joy').getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const max = r.width / 2 - 8, len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  joyVec.set(dx / max, dy / max);
+  if (joyVec.length() < 0.12) joyVec.set(0, 0);
+  $('joyKnob').style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+}
+$('joy').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  joyPointer = e.pointerId;
+  $('joy').setPointerCapture(e.pointerId);
+  Audio3.init(); joyMove(e);
+});
+$('joy').addEventListener('pointermove', e => {
+  if (e.pointerId !== joyPointer) return;
+  e.preventDefault(); joyMove(e);
+});
+for (const ev of ['pointerup', 'pointercancel']) {
+  $('joy').addEventListener(ev, e => { if (e.pointerId === joyPointer) resetJoy(); });
+}
 renderer.domElement.addEventListener('pointerdown', e => {
   drag = { x: e.clientX, y: e.clientY };
   Audio3.init();
@@ -1513,6 +1545,7 @@ function inputVector() {
   if (keys['w'] || keys['arrowup']) v.y -= 1;
   if (keys['s'] || keys['arrowdown']) v.y += 1;
   if (drag) v.add(dragVec);
+  v.add(joyVec);
   if (v.length() > 1) v.normalize();
   return v;
 }
@@ -1528,6 +1561,7 @@ $('menuBtn').onclick = () => {
   state.mode = 'menu';
   $('hud').style.display = 'none';
   $('hint').style.display = 'none';
+  $('joy').classList.remove('on'); resetJoy();
   $('endScreen').classList.add('hidden');
   $('menu').classList.remove('hidden');
   curLevel = buildWorld(state.level);
@@ -2012,6 +2046,7 @@ window.__QA__ = {
 
 $('hud').style.display = 'none';
 $('hint').style.display = 'none';
+$('joy').classList.remove('on');
 applyLang();
 applyQuality(quality.idx);
 camera.position.set(0, 7.6, -10.5);
