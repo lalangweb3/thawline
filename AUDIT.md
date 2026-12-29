@@ -212,3 +212,36 @@ keputusan Yoga terpisah). Balance fun5/fun6 dipertahankan.
   total terkunci 75/100, Kunci Manusia 0/10. Sisa +3 tetap hanya uji
   manusia Yoga (FPS/sentuh, fun, audio). Link uji ?v=fun7.
   Tanpa publish/submit/video.
+
+## Putaran 11 — Movie Look 10 teknik (29 Des 2026, video tutorial Yoga)
+Gap dari references/movie-look-10-techniques.md diterapkan, gameplay/balance
+tidak disentuh:
+- **1 Noise displacement**: bank salju/tebing segmen naik + noise 4 oktaf,
+  bibir es noise, batu + bola es displacement multi-oktaf (tanpa tris baru
+  di bola/batu).
+- **6 Water/ice shader**: air retakan bergerak (2 sampel scroll berlawanan)
+  + foam ring berdenyut di bibir retakan + glint; sheen meltwater bands
+  melayang di es jalur. Uniform waktu bersama.
+- **7 Volumetric cone**: shaft kuil + tungku merged 1 call additive;
+  cone lantern penjaga 1 call (flare sprite lama dihapus, kabut 2→1
+  sprite besar, kompensasi budget).
+- **8 Emissive transisi senja**: dusk jatuh mengikuti progres penyeberangan
+  — dawnGlow memudar, hemi/fog mendingin, emissive bara 1,7→2,8, retakan
+  dan cone lantern menguat. Terukur QA dusk 0,168→0,259, emissive naik.
+- **9 Particle spray + kunang bara**: 130 spray salju tepi pantai (jatuh)
+  + 70 kunang bara oranye (hover) dalam 1 Points vertex-color, 1 call.
+- **10 Bloom + ACES grading**: comp shader split-tone teal shadow/warm
+  highlight + saturasi 1,14 + vignette; ACES renderer tetap.
+- Sudah ada sebelumnya: procedural modeling, instanced foliage, PBR foto,
+  shadow mapping, godrays aurora, partikel salju/spark.
+- QA qa/fun8.cjs exit 0 error 0: movie-look PASS (200 partikel, cone,
+  dusk+emissive naik), opening arc/beacon, drain 1,15, near-miss juice,
+  bot sentuh MENANG L1 17,2 dtk game sisa hangat 96,8% 10 bara nearMiss 7.
+  L3 medium 31.900 tris/120 calls (pas anggaran; percobaan pertama
+  32.110/121 dipangkas bank+flare). Screenshot fun8-before (fun7) vs
+  fun8-opening/dusk/gameplay/l3-mobile/win.
+- Skor TIDAK naik: tetap 87/90 Muse, veto visual photorealistic aktif
+  (teknik film ≠ bukti photorealistic), total terkunci 75/100, Kunci
+  Manusia 0/10. Kekurangan: karakter prosedural tanpa rig .glb, pohon
+  jauh siluet, FPS/fun/audio HP asli belum terbukti. Link uji ?v=fun8.
+  Tanpa publish/submit/video.

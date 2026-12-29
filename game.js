@@ -345,12 +345,12 @@ const mistTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const fogSprites = [];
-for (let i = 0; i < 2; i++) {
+for (let i = 0; i < 1; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
     map: mistTex, transparent: true, opacity: 0.5 + (i % 3) * 0.16,
     depthWrite: false
   }));
-  sp.scale.set(42 + (i % 4) * 10, 8.5 + (i % 3) * 2.2, 1);
+  sp.scale.set(58, 11, 1);
   sp.position.set((i % 2 ? -1 : 1) * (3 + (i * 7) % 11), 1.5 + (i % 3) * 0.9, i * 17 - 6);
   sp.userData.phase = i * 1.37;
   scene.add(sp); fogSprites.push(sp);
@@ -394,6 +394,10 @@ const EMBER_WARMTH = 12, RISK_EMBER_WARMTH = 18, BOULDER_WARMTH_LOSS = 4;
 const PATH_HALF = 4.6;
 
 let world = null; // group rebuilt per level
+// Movie Look (video Yoga 29 Des): shared shader clock + dusk state
+const movieTime = { value: 0 };
+let movieDusk = 0; // 0 = dusk glow .. 1 = deep night (emissives take over)
+let emberMatRef = null, crackMatRef = null;
 let cracks = [], embers = [], braziers = [], shrineFlame = null;
 let emberMesh = null, emberHalos = null, emberHaloPos = null;
 let forks = [];
@@ -421,8 +425,9 @@ function buildWorld(levelIdx) {
     const x = ip.getX(i);
     // gentle irregular edge lift only (no straight bright rim / neon strip)
     const edge = Math.max(0, Math.abs(x) - PATH_HALF) / 1.5;
-    ip.setZ(i, edge * edge * 0.2 + Math.sin(ip.getY(i) * 0.7 + x) * 0.015
-      + edge * Math.sin(ip.getY(i) * 1.7 + x * 2.3) * 0.09);
+    ip.setZ(i, edge * edge * 0.24 + Math.sin(ip.getY(i) * 0.7 + x) * 0.015
+      + edge * (Math.sin(ip.getY(i) * 1.7 + x * 2.3) * 0.1
+        + Math.sin(ip.getY(i) * 4.1 - x * 3.3) * 0.045)); // noise-displaced ice lip
   }
   { // large-scale two-octave vertex tint breaks the photo-tile repeat
     const cols = new Float32Array(ip.count * 3);
@@ -445,12 +450,13 @@ function buildWorld(levelIdx) {
   // true anti-mosaic: second rotated/scaled sample of the same photo ice,
   // blended by a world-space noise mask so tile repetition breaks up.
   iceMat.onBeforeCompile = sh => {
+    sh.uniforms.uMovieTime = movieTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vIceW;')
       .replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvIceW = (modelMatrix * vec4(position, 1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vIceW;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vIceW;\nuniform float uMovieTime;')
       .replace('#include <map_fragment>', `
         #ifdef USE_MAP
           vec4 iceA = texture2D(map, vMapUv);
@@ -462,6 +468,10 @@ function buildWorld(levelIdx) {
           iceMask = smoothstep(0.18, 0.82, iceMask);
           diffuseColor *= mix(iceA, iceB, iceMask * 0.75);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.71, 0.85), 0.16);
+          // Movie Look 6: slow meltwater sheen bands drifting over the ice
+          float sheen = pow(0.5 + 0.5 * sin(vIceW.y * 0.55 - uMovieTime * 0.7
+            + sin(vIceW.x * 1.4) * 1.6), 6.0);
+          diffuseColor.rgb += vec3(0.10, 0.17, 0.24) * sheen;
         #endif`);
   };
   const ice = new THREE.Mesh(iceGeo, iceMat);
@@ -474,7 +484,7 @@ function buildWorld(levelIdx) {
     roughnessMap: photoSnowRough, roughness: 1, color: 0x93a9c2
   });
   for (const side of [-1, 1]) {
-    const bankGeo = new THREE.PlaneGeometry(46, L.length + 60, 8, 20);
+    const bankGeo = new THREE.PlaneGeometry(46, L.length + 60, 11, 26);
     const bp = bankGeo.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       const x = bp.getX(i), y = bp.getY(i);
@@ -482,8 +492,13 @@ function buildWorld(levelIdx) {
       // wavy shoreline so no straight bright strip reads along the path
       const u = side > 0 ? x + 23 : 23 - x;
       const rise = Math.pow(Math.min(Math.max(u - Math.sin(y * 0.55 + side * 2) * 1.8, 0) / 18, 1), 1.4) * 3.4;
-      bp.setZ(i, rise + Math.sin(y * 0.35 + side * 3 + x * 0.5) * 0.34 * Math.min(u / 8, 1)
-        + Math.sin(y * 1.9 + x * 1.3) * 0.13 + rnd() * 0.12 - 0.16);
+      // Movie Look 1: multi-octave noise displacement — cliff/bank reads
+      // as rough rock-snow, not a smooth ramp (vertex noise + normals)
+      const nz = Math.sin(y * 0.35 + side * 3 + x * 0.5) * 0.34
+        + Math.sin(y * 1.13 + x * 0.91 + side) * 0.21
+        + Math.sin(y * 2.7 - x * 1.9) * 0.11
+        + Math.sin(y * 5.3 + x * 3.7) * 0.05;
+      bp.setZ(i, rise + nz * Math.min(u / 8, 1) + rnd() * 0.1 - 0.16);
     }
     bankGeo.computeVertexNormals();
     const bank = new THREE.Mesh(bankGeo, snowMat);
@@ -664,7 +679,11 @@ function buildWorld(levelIdx) {
     const rp = rockGeo.attributes.position, seen = new Map();
     for (let i = 0; i < rp.count; i++) {
       const key = [rp.getX(i), rp.getY(i), rp.getZ(i)].map(n => n.toFixed(3)).join(',');
-      if (!seen.has(key)) seen.set(key, 0.78 + rnd() * 0.45);
+      if (!seen.has(key)) {
+        const vx = rp.getX(i), vy = rp.getY(i), vz = rp.getZ(i);
+        seen.set(key, 0.86 + Math.sin(vx * 5.1 + vy * 3.3) * 0.14
+          + Math.sin(vy * 8.7 - vz * 6.1) * 0.09 + rnd() * 0.16);
+      }
       const d = seen.get(key);
       rp.setXYZ(i, rp.getX(i) * d, rp.getY(i) * d * 0.82, rp.getZ(i) * d);
     }
@@ -692,6 +711,30 @@ function buildWorld(levelIdx) {
     clearcoat: 0.8, clearcoatRoughness: 0.2,
     emissive: 0x0a2e4a, emissiveIntensity: 0.5, depthWrite: false
   });
+  crackMatRef = crackMat;
+  // Movie Look 6: crack water moves — scrolling ripple + foam ring that
+  // breathes at the fractured lip (uv radial distance from disc centre)
+  crackMat.onBeforeCompile = sh => {
+    sh.uniforms.uMovieTime = movieTime;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uMovieTime;')
+      .replace('#include <map_fragment>', `
+        #ifdef USE_MAP
+          vec2 cuv = vMapUv - 0.5;
+          float cr = length(cuv) * 2.0;
+          vec2 scroll = vec2(uMovieTime * 0.016, uMovieTime * 0.011);
+          vec4 cw1 = texture2D(map, vMapUv + scroll);
+          vec4 cw2 = texture2D(map, vMapUv * 1.7 - scroll * 1.6);
+          diffuseColor *= mix(cw1, cw2, 0.45);
+          float foam = smoothstep(0.62, 0.92, cr)
+            * (0.5 + 0.5 * sin(cr * 26.0 - uMovieTime * 2.6
+              + sin(atan(cuv.y, cuv.x) * 7.0) * 2.2));
+          diffuseColor.rgb += vec3(0.55, 0.72, 0.88) * foam * 0.5;
+          float glint = pow(0.5 + 0.5 * sin((vMapUv.x + vMapUv.y) * 40.0
+            - uMovieTime * 1.8), 8.0) * (1.0 - cr) * 0.35;
+          diffuseColor.rgb += vec3(0.3, 0.5, 0.7) * glint;
+        #endif`);
+  };
   const rimMat = new THREE.MeshPhysicalMaterial({
     color: 0xd9efff, map: iceTex, normalMap: iceNormal,
     normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.38,
@@ -824,6 +867,7 @@ function buildWorld(levelIdx) {
     color: 0xffffff, emissive: 0xff6a00, emissiveIntensity: 2.2,
     roughness: 0.3, flatShading: true
   });
+  emberMatRef = emberMat;
   emberMesh = new THREE.InstancedMesh(emberGeo, emberMat, L.embers);
   emberHaloPos = new Float32Array(L.embers * 3);
   for (let i = 0; i < L.embers; i++) {
@@ -882,6 +926,20 @@ function buildWorld(levelIdx) {
   {
     const count = [3, 4, 5][levelIdx];
     const bGeo = new THREE.IcosahedronGeometry(0.78, 1);
+    { // noise-displaced rolling ice: no smooth billiard balls
+      const bp2 = bGeo.attributes.position, seenB = new Map();
+      for (let i = 0; i < bp2.count; i++) {
+        const key = [bp2.getX(i), bp2.getY(i), bp2.getZ(i)].map(n => n.toFixed(3)).join(',');
+        if (!seenB.has(key)) {
+          const vx = bp2.getX(i), vy = bp2.getY(i), vz = bp2.getZ(i);
+          seenB.set(key, 0.9 + Math.sin(vx * 6.3 + vz * 4.1) * 0.09
+            + Math.sin(vy * 9.7 - vx * 5.3) * 0.06);
+        }
+        const d = seenB.get(key);
+        bp2.setXYZ(i, bp2.getX(i) * d, bp2.getY(i) * d, bp2.getZ(i) * d);
+      }
+      bGeo.computeVertexNormals();
+    }
     const bMat = new THREE.MeshPhysicalMaterial({
       color: 0xd6ecfa, map: iceTex, normalMap: iceNormal,
       roughness: 0.34, clearcoat: 0.55, flatShading: true
@@ -910,6 +968,19 @@ function buildWorld(levelIdx) {
   shrine.position.set(0, 0, L.length + 3.5);
   world.add(shrine);
   shrineFlame = shrine.userData.flame;
+  // Movie Look 7: volumetric light cones — shrine lantern shaft + brazier
+  // shafts merged into ONE additive draw call (fog-lit beams)
+  {
+    const coneParts = [[new THREE.ConeGeometry(2.6, 7.5, 12, 1, true), 0, 1.4, L.length + 3.5, Math.PI, 0, 0]];
+    for (const b of braziers)
+      coneParts.push([new THREE.ConeGeometry(1.5, 4.6, 10, 1, true), b.x, 0.6, b.z, Math.PI, 0, 0]);
+    const cones = mergedMesh(coneParts, new THREE.MeshBasicMaterial({
+      color: 0xffa050, transparent: true, opacity: 0.07,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    }));
+    cones.renderOrder = 3;
+    world.add(cones);
+  }
   return L;
 }
 
@@ -1207,12 +1278,12 @@ let lanternLight, lanternFlame, scarf, robeMesh, armL, armR, foreL, foreR,
   lanternFlame = makeFlame(0.4); lanternFlame.position.y = -0.74; lantern.add(lanternFlame);
   lanternLight = new THREE.PointLight(0xff9a40, 27, 19, 1.7);
   lanternLight.position.y = -0.52; lantern.add(lanternLight);
-  const flare = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex, color: 0xffb060, transparent: true, opacity: 0.55,
-    blending: THREE.AdditiveBlending, depthWrite: false
-  }));
-  flare.scale.set(2.4, 2.4, 1); flare.position.y = -0.52; lantern.add(flare);
-  lantern.userData.flare = flare;
+  // Movie Look 7: volumetric cone under the keeper's lantern
+  const lantCone = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.6, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffa050, transparent: true, opacity: 0.09,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  lantCone.rotation.x = Math.PI; lantCone.position.y = -1.75; lantCone.renderOrder = 3;
+  lantern.add(lantCone); lantern.userData.cone = lantCone;
   foreR.add(lantern);
   player.userData.lantern = lantern;
 }
@@ -1367,6 +1438,33 @@ const windStreaks = new THREE.Points(streakGeo, new THREE.PointsMaterial({
   color: 0xeaf6ff, size: 0.3, transparent: true, opacity: 0, depthWrite: false }));
 windStreaks.frustumCulled = false;
 scene.add(windStreaks);
+// Movie Look 9: two contrasting particle systems in ONE draw call —
+// snow spray kicked at the shoreline (cool white, falls) + ember fireflies
+// drifting over the ice (warm orange, hover). Vertex colours separate them.
+const SPRAY_N = 130, FLY_N = 70, MOVIE_P_N = SPRAY_N + FLY_N;
+const moviePos = new Float32Array(MOVIE_P_N * 3);
+const movieCol = new Float32Array(MOVIE_P_N * 3);
+const movieSeed = new Float32Array(MOVIE_P_N);
+for (let i = 0; i < MOVIE_P_N; i++) {
+  movieSeed[i] = Math.random() * 6.28;
+  if (i < SPRAY_N) { // shoreline spray
+    const side = i % 2 ? 1 : -1;
+    moviePos.set([side * (PATH_HALF + 0.4 + Math.random() * 2.2), Math.random() * 1.6, (Math.random() - .5) * 44], i * 3);
+    movieCol.set([0.82, 0.9, 1.0], i * 3);
+  } else { // ember fireflies over the path
+    moviePos.set([(Math.random() - .5) * 8, 0.5 + Math.random() * 1.8, (Math.random() - .5) * 44], i * 3);
+    movieCol.set([1.0, 0.55, 0.16], i * 3);
+  }
+}
+const movieGeo = new THREE.BufferGeometry();
+movieGeo.setAttribute('position', new THREE.BufferAttribute(moviePos, 3));
+movieGeo.setAttribute('color', new THREE.BufferAttribute(movieCol, 3));
+const movieParticles = new THREE.Points(movieGeo, new THREE.PointsMaterial({
+  size: 0.17, vertexColors: true, map: glowTex, transparent: true, opacity: 0.85,
+  blending: THREE.AdditiveBlending, depthWrite: false
+}));
+movieParticles.frustumCulled = false;
+scene.add(movieParticles);
 
 // ---------- procedural audio (3 layers) ----------
 const Audio3 = {
@@ -1798,6 +1896,12 @@ const compMat = new THREE.ShaderMaterial({
     void main(){
       vec3 c = texture2D(tScene, vUv).rgb;
       c += texture2D(tBloom, vUv).rgb * uStrength;
+      // Movie Look 10: ACES is in the renderer; here the film grade —
+      // teal shadows / warm highlights split-tone + gentle saturation
+      float lum = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(lum), c, 1.14);
+      c += vec3(-0.015, 0.02, 0.045) * (1.0 - smoothstep(0.0, 0.55, lum));
+      c += vec3(0.05, 0.018, -0.03) * smoothstep(0.45, 1.0, lum);
       // gentle cinematic vignette
       float d = distance(vUv, vec2(0.5, 0.46));
       c *= 1.0 - smoothstep(0.55, 0.95, d) * 0.32;
@@ -1889,6 +1993,44 @@ function animate() {
     if (sp.position.x < -26) sp.position.x = 26;
   }
   godRays.position.z = state.pos.z;
+  movieTime.value = t;
+  // Movie Look 8: dusk falls as the crossing deepens — dawn glow fades,
+  // fog/hemi cool down, emissive embers/cracks/lantern cone take over
+  {
+    const prog = state.mode === 'menu' ? 0.25
+      : Math.min(1, Math.max(0, state.pos.z / Math.max(1, curLevel.length)));
+    movieDusk += ((0.15 + prog * 0.85) - movieDusk) * Math.min(1, dt * 0.7);
+    dawnGlow.intensity = 0.85 * (1 - movieDusk) + 0.12;
+    hemi.intensity = 1.08 - movieDusk * 0.22;
+    scene.fog.color.setRGB(0.11 - movieDusk * 0.035, 0.17 - movieDusk * 0.045, 0.28 - movieDusk * 0.03);
+    if (emberMatRef) emberMatRef.emissiveIntensity = 1.7 + movieDusk * 1.1;
+    if (crackMatRef) crackMatRef.emissiveIntensity = 0.35 + movieDusk * 0.5;
+    const cone = player.userData.lantern?.userData.cone;
+    if (cone) cone.material.opacity = 0.05 + movieDusk * 0.07 + (dashT > 0 ? 0.04 : 0);
+  }
+  // Movie Look 9 update: spray falls/recycles, fireflies hover-drift
+  {
+    for (let i = 0; i < MOVIE_P_N; i++) {
+      const sd = movieSeed[i];
+      if (i < SPRAY_N) {
+        let y = moviePos[i * 3 + 1] - dt * (0.7 + (i % 5) * 0.22);
+        if (y < 0.05) y = 1.5 + (i % 7) * 0.12;
+        moviePos[i * 3 + 1] = y;
+        moviePos[i * 3] += Math.sin(t * 2.1 + sd) * dt * 0.5
+          + (state.windActive > 0 ? state.windDir * dt * 2.4 : 0);
+      } else {
+        moviePos[i * 3] += Math.sin(t * 0.9 + sd) * dt * 0.55;
+        moviePos[i * 3 + 1] += Math.cos(t * 1.7 + sd * 2) * dt * 0.3;
+        if (moviePos[i * 3 + 1] < 0.3) moviePos[i * 3 + 1] = 0.3;
+        if (moviePos[i * 3 + 1] > 2.6) moviePos[i * 3 + 1] = 2.6;
+      }
+      // keep the field centred on the keeper
+      let dz = moviePos[i * 3 + 2] - state.pos.z;
+      if (dz < -24) moviePos[i * 3 + 2] += 48;
+      if (dz > 24) moviePos[i * 3 + 2] -= 48;
+    }
+    movieGeo.attributes.position.needsUpdate = true;
+  }
   // aurora surge visual boost eases in during warn, peaks while active
   const boostTarget = state.surgeActive > 0 ? 1 : state.surgeWarn > 0 ? 0.45 : 0;
   auroraMat.uniforms.uBoost.value +=
@@ -2430,6 +2572,9 @@ window.__QA__ = {
     comboT: +state.comboT.toFixed(2),
     dashT: +dashT.toFixed(2), dashCd: +dashCd.toFixed(2), slowmo: +state.slowmo.toFixed(2),
     beacon: chainBeacon.visible, windWarn: state.windWarn, windActive: state.windActive,
+    movie: { dusk: +movieDusk.toFixed(3), time: +movieTime.value.toFixed(2),
+      particles: MOVIE_P_N, cone: !!player.userData.lantern?.userData.cone,
+      emberEmissive: emberMatRef ? +emberMatRef.emissiveIntensity.toFixed(2) : 0 },
     drainRate: +state.drainRate.toFixed(2), maxZ: +state.maxZ.toFixed(2),
     time: +state.time.toFixed(1), levelLength: curLevel.length,
     pos: { x: +state.pos.x.toFixed(2), z: +state.pos.z.toFixed(2) }
