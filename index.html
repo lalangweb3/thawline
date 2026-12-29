@@ -50,6 +50,10 @@
   #joy{position:fixed;left:22px;bottom:calc(34px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;z-index:8;background:radial-gradient(circle,rgba(20,48,80,.28),rgba(8,22,40,.62));border:2px solid rgba(170,215,255,.65);box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 0 24px rgba(120,200,255,.18);touch-action:none;display:none}
   #joy.on{display:block}
   #joyKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#ffe9bd,#ff9a3d 72%);border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(255,150,50,.55);pointer-events:none}
+  #dash{position:fixed;right:24px;bottom:calc(44px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;z-index:8;border:2px solid rgba(255,233,189,.9);background:radial-gradient(circle at 35% 30%,#7df0ff,#1f8ad8 75%);color:#fff;font-family:inherit;font-size:17px;font-weight:700;letter-spacing:.08em;box-shadow:0 6px 24px rgba(60,180,255,.5);touch-action:none;display:none}
+  #dash.on{display:block}
+  #dash.cd{opacity:.38}
+  #dash:active{transform:scale(.93)}
   #joyLabel{position:absolute;left:0;right:0;top:-24px;text-align:center;font-size:12px;letter-spacing:.18em;color:#cfe6ff;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
 </head>
@@ -72,6 +76,7 @@
 <div id="fade"></div>
 <div id="hint"></div>
 <div id="joy" aria-label="Analog gerak"><div id="joyLabel">ANALOG</div><div id="joyKnob"></div></div>
+<button id="dash" aria-label="Dash">DASH</button>
 <div id="debug"></div>
 
 <div class="overlay" id="menu">
@@ -102,6 +107,6 @@
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./game.js?v=joy2"></script>
+<script type="module" src="./game.js?v=fun3"></script>
 </body>
 </html>
