@@ -392,7 +392,7 @@ scene.add(godRays);
 // 48–63 s before the shrine even with active dashing. L1 is now forgiving
 // (1.15/s ≈ 87 s of base warmth, embers on top); L2/L3 keep real pressure.
 const LEVELS = [
-  { length: 84,  cracks: 7,  embers: 10, braziers: 1, drain: 1.15, wind: 0 },
+  { length: 84,  cracks: 7,  embers: 10, braziers: 1, drain: 1.15, wind: 0.45 }, // gentle telegraphed gusts join L1 (drain unchanged)
   { length: 112, cracks: 12, embers: 13, braziers: 2, drain: 1.9, wind: 1 },
   { length: 140, cracks: 18, embers: 16, braziers: 2, drain: 2.35, wind: 1.7 }
 ];
@@ -872,7 +872,7 @@ function buildWorld(levelIdx) {
     const z = L.length * (i + 1) / (L.braziers + 1);
     const x = (i % 2 ? -1 : 1) * (PATH_HALF - 1.15);
     const g = makeBrazier(); g.position.set(x, 0, z); world.add(g);
-    braziers.push({ group: g, x, z, used: false, flame: g.userData.flame, light: g.userData.light });
+    braziers.push({ group: g, x, z, used: false, flame: g.userData.flame, light: g.userData.light, ring: g.userData.ring, sparkCd: 0 });
   }
 
   // rolling ice boulders: moving obstacles crossing the corridor on a
@@ -885,16 +885,24 @@ function buildWorld(levelIdx) {
       color: 0xd6ecfa, map: iceTex, normalMap: iceNormal,
       roughness: 0.34, clearcoat: 0.55, flatShading: true
     });
+    const trackMat = new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true,
+      opacity: 0.16, depthWrite: false });
+    const trackParts = [];
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(bGeo, bMat);
       mesh.castShadow = mesh.receiveShadow = true;
       const z = 20 + (L.length - 34) * (i + 0.5) / count;
-      mesh.position.set(0, 0.78, z);
+      const bs = 0.82 + rnd() * 0.5; // size variety: read the big ones early
+      mesh.scale.setScalar(bs);
+      mesh.position.set(0, 0.78 * bs, z);
       world.add(mesh);
-      boulders.push({ mesh, z, x: 0, prevX: 0, phase: rnd() * 6.28,
-        speed: 0.55 + levelIdx * 0.14 + rnd() * 0.2, amp: PATH_HALF - 0.9,
+      // faint worn track across the ice: crossing line telegraphed (merged, 1 call)
+      trackParts.push([new THREE.PlaneGeometry(PATH_HALF * 2 - 0.6, 0.5), 0, 0.035, z, -Math.PI / 2, 0, 0]);
+      boulders.push({ mesh, z, x: 0, prevX: 0, phase: rnd() * 6.28, r: 0.78 * bs,
+        speed: 0.5 + levelIdx * 0.14 + rnd() * 0.34, amp: PATH_HALF - 0.9,
         hitCd: 0, nearDone: false });
     }
+    world.add(mergedMesh(trackParts, trackMat));
   }
 
   // thaw shrine at the far shore
@@ -975,7 +983,12 @@ function makeBrazier() {
   const flame = makeFlame(0.85); flame.position.y = 1.3; g.add(flame);
   const light = new THREE.PointLight(0xff8a35, 14, 13, 1.8);
   light.position.y = 1.9; g.add(light);
-  g.userData = { flame, light };
+  // warm pool ring on the ice: checkpoint reads from far, pulses when near
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.05, 26),
+    new THREE.MeshBasicMaterial({ color: 0xff9a40, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+  g.userData = { flame, light, ring, sparkCd: Math.random() * 0.5 };
   return g;
 }
 
@@ -1314,6 +1327,47 @@ function spawnFootCrack(x, z, big) {
 }
 function clearFootCracks() { for (const f of footPool) f.age = 9; footDist = 0; }
 
+// lantern light pool on the ice: character pops against the path at a glance
+const lanternPool = new THREE.Mesh(new THREE.CircleGeometry(2.3, 22),
+  new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff9a40, transparent: true,
+    opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }));
+lanternPool.rotation.x = -Math.PI / 2; lanternPool.position.y = 0.04;
+scene.add(lanternPool);
+// aurora surge ring under the keeper (teal, only while surge is active)
+const surgeRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.5, 26),
+  new THREE.MeshBasicMaterial({ color: 0x51ffd8, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+surgeRing.rotation.x = -Math.PI / 2; surgeRing.position.y = 0.06;
+scene.add(surgeRing);
+// ember-chain beacon: light pillar on the NEXT ember while a combo (or the
+// aurora surge) is alive, so chaining reads as a route, not luck
+const chainBeacon = mergedMesh([
+  [new THREE.CylinderGeometry(0.16, 0.42, 5.2, 10, 1, true), 0, 2.6, 0],
+  [new THREE.RingGeometry(0.55, 0.85, 22), 0, 0.06, 0, -Math.PI / 2, 0, 0]
+], new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.42,
+  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+chainBeacon.visible = false;
+scene.add(chainBeacon); // pillar+ring merged: 1 draw call
+// breath vapor puffs in the cold air (pooled sprites, zero allocation)
+const breathPool = Array.from({ length: 10 }, () => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xdff2ff,
+    transparent: true, opacity: 0, depthWrite: false }));
+  sp.scale.setScalar(0.2); scene.add(sp);
+  return { sp, age: 9, life: 1.1, vx: 0, vz: 0 };
+});
+let breathIdx = 0, breathCd = 1.2;
+// wind streaks: horizontal snow lines that lean with the gust telegraph
+const STREAK_N = 130;
+const streakPos = new Float32Array(STREAK_N * 3);
+for (let i = 0; i < STREAK_N; i++)
+  streakPos.set([(Math.random() - .5) * 30, 0.4 + Math.random() * 4.5, (Math.random() - .5) * 34], i * 3);
+const streakGeo = new THREE.BufferGeometry();
+streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
+const windStreaks = new THREE.Points(streakGeo, new THREE.PointsMaterial({
+  color: 0xeaf6ff, size: 0.3, transparent: true, opacity: 0, depthWrite: false }));
+windStreaks.frustumCulled = false;
+scene.add(windStreaks);
+
 // ---------- procedural audio (3 layers) ----------
 const Audio3 = {
   ctx: null, master: null, muted: false, padTimer: null, intensity: 0.35,
@@ -1418,9 +1472,10 @@ const Audio3 = {
     const g = C.createGain(); g.gain.value = vol;
     src.connect(f); f.connect(g); g.connect(this.master); src.start(t);
   },
-  ember(combo = 1) { const p = 760 + combo * 110 + Math.random() * 160; this.tone(p, .4, .14); this.tone(p * 1.5, .55, .09); },
+  ember(combo = 1) { const p = 700 + Math.min(combo, 6) * 130 + Math.random() * 90; this.tone(p, .4, .14); this.tone(p * 1.5, .55, .09); if (combo >= 3) this.tone(p * 2, .7, .07); },
   crack() { this.noise(.32, .22, 900); this.tone(90, .3, .12, 'sine', -45); },
-  nearMiss() { this.noise(.16, .1, 3200); this.tone(1320, .18, .07); },
+  nearMiss() { this.noise(.16, .12, 3200); this.tone(980, .22, .08, 'sine', 620); },
+  dash() { this.noise(.34, .16, 1400); this.tone(320, .3, .06, 'triangle', 520); },
   thud() { this.noise(.28, .3, 300); this.tone(64, .35, .22, 'sine', -24); },
   brazier() { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, .7, .13), i * 110)); },
   windGust() { if (this.windGain) { const t = this.ctx.currentTime; this.windGain.gain.cancelScheduledValues(t); this.windGain.gain.linearRampToValueAtTime(0.42, t + .7); this.windGain.gain.linearRampToValueAtTime(0.16, t + 3.2); } },
@@ -1450,7 +1505,7 @@ const state = {
   heading: 0, walkPhase: 0, shake: 0, crackCd: 0, stepCd: 0,
   windT: 6, windDir: 0, windActive: 0, windWarn: 0, combo: 0, comboT: 0, camMode: 'follow',
   surgeT: 16, surgeWarn: 0, surgeActive: 0, heartCd: 0, audioCd: 0,
-  drainRate: LEVELS[0].drain, maxZ: 0, dashTrailCd: 0,
+  drainRate: LEVELS[0].drain, maxZ: 0, dashTrailCd: 0, slowmo: 0, nearFlash: 0,
   stats: { embers: 0, bestCombo: 0, nearMiss: 0, boulderHits: 0 },
   best: +(localStorage.getItem('thawline-best') || 0)
 };
@@ -1511,7 +1566,11 @@ function updateHud() {
     if (on) {
       $('comboLabel').textContent = T().comboLabel(Math.min(state.combo, 5));
       $('comboBar').style.width = Math.max(0, state.comboT / 6 * 100) + '%';
-    }
+      // meter grows with the chain and blinks when the chain is about to die
+      const grow = 1 + Math.min(state.combo, 5) * 0.045;
+      cm.style.transform = `translateX(-50%) scale(${grow})`;
+      cm.style.opacity = state.comboT < 1.5 ? (Math.sin(performance.now() / 90) > 0 ? 1 : 0.35) : 1;
+    } else { cm.style.transform = ''; cm.style.opacity = ''; }
   }
   // Aurora gets its OWN teal pill, distinct from the orange ember-combo
   // meter (phone playtest: combo label during aurora read as one system).
@@ -1541,7 +1600,8 @@ function startLevel(idx, keepScore = false) {
   state.pos.set(0, 0, 0); state.vel.set(0, 0, 0); state.heading = 0;
   state.windT = 7; state.windActive = 0; state.windWarn = 0; state.combo = 0; state.comboT = 0; state.shake = 0;
   state.surgeT = 16; state.surgeWarn = 0; state.surgeActive = 0; state.heartCd = 0;
-  state.drainRate = LEVELS[idx].drain; state.maxZ = 0; state.dashTrailCd = 0;
+  state.drainRate = LEVELS[idx].drain; state.maxZ = 0; state.dashTrailCd = 0; state.slowmo = 0;
+  state.windT = idx === 0 ? 15 : 7; // L1: first gentle gust comes late, after the tutorial
   state.stats = { embers: 0, bestCombo: 0, nearMiss: 0, boulderHits: 0 };
   dashT = 0; dashCd = 0; updateDashBtn();
   clearToast(); clearBanner();
@@ -1637,7 +1697,7 @@ function updateDashBtn() {
 function tryDash() {
   if (state.mode !== 'play' || dashCd > 0) return;
   dashT = DASH_TIME; dashCd = DASH_COOLDOWN;
-  Audio3.init(); Audio3.windGust();
+  Audio3.init(); Audio3.dash();
   burst(state.pos.clone().setY(1), 0x7df0ff, 30);
   updateDashBtn();
 }
@@ -1811,7 +1871,9 @@ let elapsed = 0, frames = 0, frameMs = [];
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = clock.getDelta();
-  const dt = Math.min(rawDt, 0.05);
+  // near-miss micro slow-mo: time dips for a heartbeat, then snaps back
+  if (state.slowmo > 0) state.slowmo -= rawDt;
+  const dt = Math.min(rawDt, 0.05) * (state.slowmo > 0 ? 0.42 : 1);
   governQuality(rawDt);
   elapsed += dt;
   const t = elapsed;
@@ -1861,8 +1923,88 @@ function animate() {
   lanternFlame.scale.setScalar(flick);
   if (shrineFlame) shrineFlame.scale.setScalar(0.96 + Math.sin(t * 9) * 0.07);
   for (const b of braziers) {
-    b.flame.scale.setScalar(b.used ? 0.55 : 0.94 + Math.sin(t * 11 + b.z) * 0.09);
-    b.light.intensity = (b.used ? 5 : 14) * flick;
+    const bd = Math.hypot(state.pos.x - b.x, state.pos.z - b.z);
+    const near = !b.used && bd < 10 ? 1 - bd / 10 : 0;
+    b.flame.scale.setScalar((b.used ? 0.55 : 0.94 + Math.sin(t * 11 + b.z) * 0.09) * (1 + near * 0.35));
+    b.light.intensity = (b.used ? 5 : 14) * flick * (1 + near * 0.7);
+    if (b.ring) {
+      const rp = 1 + Math.sin(t * 3.2 + b.z) * 0.1 + near * 0.25;
+      b.ring.scale.set(rp, rp, 1);
+      b.ring.material.opacity = b.used ? 0.1 : 0.24 + near * 0.4;
+    }
+    // spark fountain while the keeper approaches an unused brazier
+    b.sparkCd -= dt;
+    if (!b.used && bd < 11 && b.sparkCd <= 0) {
+      b.sparkCd = 0.55;
+      burst(new THREE.Vector3(b.x, 1.7, b.z), 0xffb050, 9);
+    }
+  }
+  // lantern pool + surge ring follow the keeper; pool breathes with warmth
+  lanternPool.position.set(state.pos.x, 0.04, state.pos.z);
+  lanternPool.material.opacity = 0.2 + state.warmth / 100 * 0.2 + (dashT > 0 ? 0.14 : 0);
+  const poolS = 1 + Math.sin(t * 6) * 0.05 + (dashT > 0 ? 0.3 : 0);
+  lanternPool.scale.set(poolS, poolS, 1);
+  surgeRing.position.set(state.pos.x, 0.06, state.pos.z);
+  surgeRing.material.opacity += ((state.surgeActive > 0 ? 0.55 : 0) - surgeRing.material.opacity) * Math.min(1, dt * 5);
+  surgeRing.visible = surgeRing.material.opacity > 0.02;
+  const srS = 1 + Math.sin(t * 4.4) * 0.16;
+  surgeRing.scale.set(srS, srS, 1);
+  // chain beacon on the next ember while combo/surge lives
+  {
+    const chainOn = state.mode === 'play' && (state.combo >= 1 && state.comboT > 0 || state.surgeActive > 0);
+    let next = null, nd = 1e9;
+    if (chainOn) for (const em of embers) {
+      if (em.taken || em.z < state.pos.z - 2) continue;
+      const d = Math.hypot(em.x - state.pos.x, em.z - state.pos.z);
+      if (d < nd) { nd = d; next = em; }
+    }
+    chainBeacon.visible = !!next;
+    if (next) {
+      chainBeacon.position.set(next.x, 0, next.z);
+      chainBeacon.material.color.setHex(state.surgeActive > 0 ? 0x51ffd8 : 0xffb84d);
+      const bp = 1 + Math.sin(t * 5.5) * 0.1;
+      chainBeacon.scale.set(bp, 1, bp);
+      chainBeacon.material.opacity = 0.34 + Math.sin(t * 5.5) * 0.13;
+    }
+    if (emberHalos) emberHalos.material.size = state.surgeActive > 0 ? 3.4 : 2.3;
+  }
+  // breath vapor: a puff every ~1.6 s, drifting with heading + wind
+  breathCd -= dt;
+  if (breathCd <= 0 && state.mode !== 'lose') {
+    breathCd = 1.5 + Math.random() * 0.5;
+    const b = breathPool[breathIdx]; breathIdx = (breathIdx + 1) % breathPool.length;
+    b.age = 0;
+    b.sp.position.set(state.pos.x + Math.sin(state.heading) * 0.3, 1.58,
+      state.pos.z + Math.cos(state.heading) * 0.3);
+    b.vx = Math.sin(state.heading) * 0.35 + (state.windActive > 0 ? state.windDir * 1.6 : 0);
+    b.vz = Math.cos(state.heading) * 0.35;
+  }
+  for (const b of breathPool) {
+    b.age += dt;
+    const k = b.age / b.life;
+    b.sp.visible = k < 1; // hidden puffs cost no draw call
+    b.sp.material.opacity = k >= 1 ? 0 : Math.sin(Math.min(1, k) * Math.PI) * 0.32;
+    b.sp.scale.setScalar(0.18 + k * 0.55);
+    b.sp.position.x += b.vx * dt; b.sp.position.z += b.vz * dt;
+    b.sp.position.y += dt * 0.22;
+  }
+  // wind streaks lean in during the telegraph, race during the gust
+  {
+    const wOn = state.windWarn > 0 || state.windActive > 0;
+    const target = state.windActive > 0 ? 0.85 : state.windWarn > 0 ? 0.45 : 0;
+    windStreaks.material.opacity += (target - windStreaks.material.opacity) * Math.min(1, dt * 4);
+    windStreaks.visible = windStreaks.material.opacity > 0.02;
+    if (windStreaks.material.opacity > 0.02) {
+      const dir = state.windDir || 1;
+      const spd = state.windActive > 0 ? 17 : 8;
+      for (let i = 0; i < STREAK_N; i++) {
+        let x = streakPos[i * 3] + dir * spd * dt;
+        if (x > 16) x = -16; if (x < -16) x = 16;
+        streakPos[i * 3] = x;
+      }
+      streakGeo.attributes.position.needsUpdate = true;
+      windStreaks.position.set(state.pos.x, 0, state.pos.z + 6);
+    }
   }
   if (emberMesh) {
     const em4 = animate._em4 || (animate._em4 = new THREE.Matrix4());
@@ -1887,7 +2029,7 @@ function animate() {
     b.prevX = b.x;
     b.x = Math.sin(t * b.speed + b.phase) * b.amp;
     b.mesh.position.x = b.x;
-    b.mesh.rotation.z -= (b.x - b.prevX) / 0.78;
+    b.mesh.rotation.z -= (b.x - b.prevX) / (b.r || 0.78);
     b.mesh.rotation.x = Math.sin(b.phase) * 0.4;
   }
   // foot-crack rings grow fast, then shrink/fade out
@@ -2000,15 +2142,18 @@ function animate() {
     camera.position.set(state.pos.x, 30, state.pos.z - 2);
     camera.lookAt(state.pos.x, 0, state.pos.z + 7);
   } else {
-    const back = innerWidth < innerHeight ? 10.5 : 12;
-    camTarget.set(state.pos.x * 0.62, 7.6, state.pos.z - back);
+    const back = (innerWidth < innerHeight ? 10.5 : 12) + (dashT > 0 ? 0.9 : 0);
+    // dynamic lead: camera leans into lateral motion, lifts a touch on dash
+    camTarget.set(state.pos.x * 0.62 + state.vel.x * 0.16,
+      7.6 + (dashT > 0 ? 0.35 : 0), state.pos.z - back);
     camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
     if (state.shake > 0) {
       camera.position.x += (Math.random() - .5) * state.shake;
       camera.position.y += (Math.random() - .5) * state.shake;
       state.shake = Math.max(0, state.shake - dt * 1.6);
     }
-    camera.lookAt(state.pos.x * 0.8, 1.15, state.pos.z + 9);
+    camera.lookAt(state.pos.x * 0.8 + state.vel.x * 0.22, 1.15,
+      state.pos.z + 9 + (dashT > 0 ? 1.6 : 0));
   }
   rimLight.position.set(state.pos.x - 14, 10, state.pos.z + 38);
   rimLight.target.position.set(state.pos.x, 1.2, state.pos.z);
@@ -2022,6 +2167,11 @@ function animate() {
   if (debugOn && frames % 5 === 0) updateDebug();
 }
 
+function nearMissJuice() {
+  state.slowmo = 0.16; // heartbeat dip, real-time
+  const el = $('nearFlash');
+  if (el) { el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+}
 function stepGame(dt) {
   const L = curLevel;
   state.time += dt;
@@ -2134,7 +2284,7 @@ function stepGame(dt) {
     b.hitCd = Math.max(0, b.hitCd - dt);
     const dx = state.pos.x - b.x, dz = state.pos.z - b.z;
     const d = Math.hypot(dx, dz);
-    if (d < 1.28 && b.hitCd <= 0) {
+    if (d < 0.55 + (b.r || 0.78) && b.hitCd <= 0) {
       b.hitCd = 1.6; b.nearDone = true;
       state.stats.boulderHits++;
       state.warmth = Math.max(1, state.warmth - BOULDER_WARMTH_LOSS);
@@ -2144,25 +2294,26 @@ function stepGame(dt) {
       state.combo = 0; state.comboT = 0;
       burst(state.pos.clone().setY(1), 0xd6ecfa, 34);
       toast(T().boulder(BOULDER_WARMTH_LOSS), 1100); Audio3.thud();
-    } else if (!b.nearDone && d >= 1.28 && d < 2.05 && state.vel.length() > 4.5) {
+    } else if (!b.nearDone && d >= 0.55 + (b.r || 0.78) && d < 2.45 && state.vel.length() > 4) {
       b.nearDone = true;
       state.stats.nearMiss++;
       const pts = dashT > 0 ? 60 : 35;
-      state.score += pts; popScore();
+      state.score += pts; popScore(); nearMissJuice();
       toast(T().nearMiss(pts), 950); Audio3.nearMiss();
-      burst(state.pos.clone().setY(1.1), 0x7df0ff, 18);
+      burst(state.pos.clone().setY(1.1), 0x7df0ff, 22);
     }
     if (Math.abs(dz) > 7) b.nearDone = false; // re-arm when far behind/ahead
   }
   // near-miss: skim a crack edge at speed without falling in
   for (const c of cracks) {
     const q = Math.pow((state.pos.x - c.x) / c.rx, 2) + Math.pow((state.pos.z - c.z) / c.rz, 2);
-    if (!c.nearDone && q >= 1 && q < 1.55 && state.vel.length() > 5) {
+    if (!c.nearDone && q >= 1 && q < 1.95 && state.vel.length() > 4.5) {
       c.nearDone = true;
       state.stats.nearMiss++;
       const pts = dashT > 0 ? 50 : 25;
-      state.score += pts; popScore();
+      state.score += pts; popScore(); nearMissJuice();
       toast(T().nearMiss(pts), 900); Audio3.nearMiss();
+      burst(state.pos.clone().setY(0.5), 0x9fe8ff, 14);
     }
     if (Math.abs(state.pos.z - c.z) > 9) c.nearDone = false;
   }
@@ -2189,8 +2340,9 @@ function stepGame(dt) {
   for (const em of embers) {
     if (em.taken) continue;
     const ed = Math.hypot(state.pos.x - em.x, state.pos.z - em.z);
-    if (ed < 3.4 && ed > 0.01) { // magnet: embers fly to the lantern
-      const pull = Math.min(1, dt * 5.5);
+    const magnetR = 3.4 + Math.min(state.combo, 5) * 0.55 + (state.surgeActive > 0 ? 1.2 : 0);
+    if (ed < magnetR && ed > 0.01) { // magnet grows with the chain: embers fly in
+      const pull = Math.min(1, dt * (5.5 + Math.min(state.combo, 5) * 0.9));
       em.x += (state.pos.x - em.x) * pull;
       em.z += (state.pos.z - em.z) * pull;
     }
@@ -2264,7 +2416,8 @@ window.__QA__ = {
     boulders: boulders.map(b => ({ x: +b.x.toFixed(2), z: b.z })),
     footActive: footPool.filter(f => f.age < f.life).length,
     comboT: +state.comboT.toFixed(2),
-    dashT: +dashT.toFixed(2), dashCd: +dashCd.toFixed(2),
+    dashT: +dashT.toFixed(2), dashCd: +dashCd.toFixed(2), slowmo: +state.slowmo.toFixed(2),
+    beacon: chainBeacon.visible, windWarn: state.windWarn, windActive: state.windActive,
     drainRate: +state.drainRate.toFixed(2), maxZ: +state.maxZ.toFixed(2),
     time: +state.time.toFixed(1), levelLength: curLevel.length,
     pos: { x: +state.pos.x.toFixed(2), z: +state.pos.z.toFixed(2) }

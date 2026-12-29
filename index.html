@@ -64,6 +64,9 @@
   #comboLabel{font-size:18px;font-weight:700;letter-spacing:.12em;white-space:nowrap;color:#ffd27a;text-shadow:0 0 14px rgba(255,150,50,.8),0 2px 3px #000}
   #comboTrack{height:8px;margin-top:3px;border-radius:999px;background:rgba(8,22,40,.65);border:1px solid rgba(255,210,122,.55);overflow:hidden}
   #comboBar{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff7a2f,#ffd27a)}
+  #nearFlash{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(125,240,255,.5) 100%)}
+  #nearFlash.on{animation:nearflash .38s ease-out}
+  @keyframes nearflash{0%{opacity:1}100%{opacity:0}}
   #joyLabel{position:absolute;left:0;right:0;top:-24px;text-align:center;font-size:12px;letter-spacing:.18em;color:#cfe6ff;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
 </head>
@@ -81,6 +84,7 @@
   </div>
   <div id="warmWrap"><div id="warmBar"></div><div id="warmLabel">WARMTH</div></div>
 </div>
+<div id="nearFlash"></div>
 <div id="toast"></div>
 <div id="comboMeter"><div id="comboLabel">EMBER COMBO ×2</div><div id="comboTrack"><div id="comboBar"></div></div></div>
 <div id="surgePill">✦ AURORA</div>
@@ -119,6 +123,6 @@
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./game.js?v=fun5"></script>
+<script type="module" src="./game.js?v=fun6"></script>
 </body>
 </html>

@@ -138,3 +138,44 @@ aurora membingungkan. Perbaikan:
 - Skor TIDAK naik: tetap 87/90 Muse, veto visual photorealistic aktif,
   total terkunci 75/100, Kunci Manusia 0/10 menunggu uji ulang Yoga.
   Link uji ?v=fun5. Tanpa publish/submit/video.
+
+## Putaran 9 — naikkan fun + visual (29 Des 2026, Yoga: "THAWLINE naikin lagi")
+Balance fun5 dipertahankan: drain L1 tetap 1,15/dtk, skor hanya aksi.
+- **Rantai bara terasa**: beacon pilar cahaya di bara berikutnya selama
+  kombo/aurora hidup (oranye kombo, teal aurora, 1 draw call merged),
+  magnet bara membesar dengan kombo (3,4→6,15 m) + tarikan lebih kuat,
+  meter kombo membesar per rantai dan berkedip saat <1,5 dtk mau putus,
+  pitch bara naik per kombo + sparkle oktaf di kombo ≥3.
+- **Near-miss lebih sering + terbaca**: radius bola es 2,05→2,45 m,
+  tepi retakan q<1,55→1,95, ambang kecepatan turun; micro slow-mo
+  0,16 dtk (dt ×0,42) + flash tepi layar cyan + burst; audio naik.
+- **Angin gust telegraf**: streak salju horizontal miring saat warn,
+  melaju saat gust; L1 kini angin lembut 0,45 (dorongan ±1,2 m/dtk,
+  gust pertama di 15 dtk setelah tutorial), drain tidak berubah.
+- **Rintangan variasi**: bola es ukuran 0,82–1,32× + kecepatan bervariasi,
+  jalur lintasan aus samar di es sebagai telegraf garis melintas.
+- **Tungku hidup**: ring kolam hangat berdenyut di es, api/cahaya membesar
+  saat pemain mendekat, fountain spark saat jarak <11 m.
+- **Aurora momen spesial**: ring teal berdenyut di bawah penjaga, halo
+  bara membesar (2,3→3,4), beacon jadi teal.
+- **Visual HP**: kolam cahaya lantern di es mengikuti pemain (kontras
+  karakter vs jalur, membesar saat dash), uap napas pooled sprite,
+  kamera lead lateral mengikuti vel.x + lift/look-ahead saat dash.
+- **Audio dibedakan**: dash whoosh sendiri (noise+slide naik), near-miss
+  nada naik, bara pitch per kombo; tidak lagi memakai windGust untuk dash.
+- QA qa/fun6.cjs (360×800 sentuh): banner/hint overlap 0, skor diam 0,
+  drain 1,15, toast retakan berangka, toast reset, label aurora/kombo,
+  beacon on/off, telegraf angin L1, dash feedback — PASS; near-miss
+  juice terverifikasi skrip terarah (slowmo 0,16, flash on, toast
+  "Near miss +25!", error 0) setelah cek QA awal gagal karena vel uji
+  meluruh di bawah ambang (bukan bug game; bot main nyata nearMiss 7).
+  Bot sentuh analog+DASH MENANG L1 17,5 dtk game, sisa hangat 96,7%,
+  10 bara, nearMiss 7, kena bola 1. Screenshot fun6-gameplay (beacon+
+  kombo), fun6-beacon-combo, fun6-dash, fun6-win, fun6-nearmiss.
+  q=medium L1 beacon on: 29.584 tris/123 calls (naik dari 118: beacon,
+  kolam lantern, ring tungku, napas; governor tetap menjaga FPS HP).
+  Catatan jujur: headless SwiftShader lambat, FPS/fun/audio HP asli
+  tetap menunggu Yoga.
+- Skor TIDAK naik: tetap 87/90 Muse, veto visual photorealistic aktif,
+  total terkunci 75/100, Kunci Manusia 0/10. Link uji ?v=fun6.
+  Tanpa publish/submit/video.
