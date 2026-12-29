@@ -84,3 +84,20 @@ Uji HP asli Yoga: FPS/sentuh (Pilar 1 +1), fun surge+rusa (Pilar 4 +1),
 dengar audio adaptif (Pilar 5 +1) = Kunci Manusia. Itu satu-satunya
 jalan ke 90/90; jalur teknis tanpa manusia sudah habis di putaran ini.
 Tanpa izin Yoga: jangan publish/submit/video.
+
+## Putaran 7 — fun nyata (29 Des 2026, Yoga: "rasa fun kurang")
+- Bola es menggelinding melintasi jalur (L1:3/L2:4/L3:5, jalur sine
+  terbaca + bayangan): tabrakan = knockback, -5 hangat, kombo putus,
+  shake+thud; senggol lewat cepat = near-miss +35 (dash +60).
+- Near-miss tepi retakan: skim q 1–1,55 kecepatan >5 = +25 (dash +50),
+  sekali per retakan, re-arm setelah jauh.
+- Es retak di bawah kaki: pool instanced 48 ring jagged tipis spawn per
+  jarak langkah (lebih rapat/besar saat dash/di retakan + crackle).
+- Meter kombo visual HUD: label KOMBO ×N + bar timer 6 dtk menyusut.
+- QA qa/fun4.cjs exit 0 error 0: analog sentuh maju, DASH jari kedua,
+  footActive 2, comboMeter on "COMBO ×3" bar 82,5%, boulder hit 1
+  (hangat 90→84,9 knockback), nearMiss 1, overlap kombo/warm 0px,
+  q=medium L1 29.402 tris/118 calls. Screenshot fun4-gameplay/combo.
+- Skor TIDAK naik: 87/90 Muse (Pilar 4 tetap 19/20, +1 hanya bukti fun
+  manusia Yoga), veto visual photorealistic tetap aktif, total 75/100,
+  Kunci Manusia 0/10. Link uji ?v=fun4.

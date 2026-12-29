@@ -5,7 +5,7 @@ const STR = {
   en: {
     sub: 'The lake froze overnight. Carry the last lantern across the cracking ice and wake the Thaw Shrine before your warmth runs out.',
     play: '▶ PLAY', again: '↻ PLAY AGAIN', next: '▶ NEXT CROSSING', menu: 'Menu',
-    howto: '<b>Analog stick</b> (bottom-left) or drag to walk · <b>WASD / arrows</b><br>Collect <b>embers</b> for warmth · <b>Braziers</b> refill you<br>Dark <b>cracked ice</b> drains warmth fast. Big <b>risk embers</b> near cracks pay more — chain embers for combo score! At a <b>fork</b>, teal is safe, orange pays embers but drains faster. Follow the <b>spirit deer</b> for the safe line; when the <b>aurora surges</b>, drain slows and ember score doubles!',
+    howto: '<b>Analog stick</b> (bottom-left) or drag to walk · <b>WASD / arrows</b><br>Collect <b>embers</b> for warmth · <b>Braziers</b> refill you<br>Dark <b>cracked ice</b> drains warmth fast. Big <b>risk embers</b> near cracks pay more — chain embers for combo score! At a <b>fork</b>, teal is safe, orange pays embers but drains faster. Follow the <b>spirit deer</b> for the safe line; when the <b>aurora surges</b>, drain slows and ember score doubles!<br><b>Rolling ice boulders</b> cross the path — dodge them, and skim crack edges for <b>near-miss</b> bonus. The ice cracks under your feet as you run!',
     hint: 'Analog to walk · DASH button to sprint · follow the lantern light →',
     warmth: 'WARMTH', level: 'Level', best: s => `Best score: ${s}`,
     win: 'THE THAW WAKES', winSub: (s, l) => `You crossed Level ${l} with warmth to spare.<br>Score: <b>${s}</b>`,
@@ -19,6 +19,7 @@ const STR = {
     surgeWarn: 'Aurora rising… get ready to gather embers!',
     surge: 'AURORA SURGE — slow drain, double ember score!',
     deer: 'The spirit deer shows the safe line',
+    nearMiss: p => `Near miss +${p}!`, boulder: 'Ice boulder! -warmth', comboLabel: n => `COMBO ×${n}`,
     levelNames: ['First Crossing', 'Wind Crossing', 'The Long Thaw'],
     levelGoal: 'Reach the Thaw Shrine before your warmth runs out',
     tut: ['Push the analog stick to walk toward the shrine light →', 'Collect ◆ embers to stay warm', 'Avoid dark cracked ice — it drains fast'],
@@ -27,7 +28,7 @@ const STR = {
   id: {
     sub: 'Danau membeku semalam. Antar lantern terakhir melintasi es yang retak dan bangunkan Kuil Pencairan sebelum kehangatanmu habis.',
     play: '▶ MAIN', again: '↻ MAIN LAGI', next: '▶ PENYEBERANGAN BERIKUTNYA', menu: 'Menu',
-    howto: '<b>Analog</b> kiri bawah atau seret untuk berjalan · <b>WASD / panah</b><br>Ambil <b>bara</b> untuk kehangatan · <b>Tungku</b> mengisi penuh<br><b>Es retak</b> gelap menguras kehangatan. <b>Bara risiko</b> besar dekat retakan memberi lebih — rangkai bara untuk skor kombo! Di <b>cabang</b>, teal aman, oranye memberi bara tapi menguras lebih cepat. Ikuti <b>roh rusa</b> untuk jalur aman; saat <b>aurora melonjak</b>, kuras melambat dan skor bara dobel!',
+    howto: '<b>Analog</b> kiri bawah atau seret untuk berjalan · <b>WASD / panah</b><br>Ambil <b>bara</b> untuk kehangatan · <b>Tungku</b> mengisi penuh<br><b>Es retak</b> gelap menguras kehangatan. <b>Bara risiko</b> besar dekat retakan memberi lebih — rangkai bara untuk skor kombo! Di <b>cabang</b>, teal aman, oranye memberi bara tapi menguras lebih cepat. Ikuti <b>roh rusa</b> untuk jalur aman; saat <b>aurora melonjak</b>, kuras melambat dan skor bara dobel!<br><b>Bola es menggelinding</b> melintasi jalur — hindari, dan senggol tepi retakan untuk bonus <b>nyaris kena</b>. Es retak di bawah kakimu saat berlari!',
     hint: 'Analog untuk berjalan · tombol DASH untuk sprint · ikuti cahaya lantern →',
     warmth: 'KEHANGATAN', level: 'Level', best: s => `Skor terbaik: ${s}`,
     win: 'PENCAIRAN BANGKIT', winSub: (s, l) => `Kamu menyeberangi Level ${l} dengan sisa kehangatan.<br>Skor: <b>${s}</b>`,
@@ -41,6 +42,7 @@ const STR = {
     surgeWarn: 'Aurora naik… siap-siap kumpulkan bara!',
     surge: 'LONJAKAN AURORA — kuras lambat, skor bara dobel!',
     deer: 'Roh rusa menunjukkan jalur aman',
+    nearMiss: p => `Nyaris kena +${p}!`, boulder: 'Bola es! -hangat', comboLabel: n => `KOMBO ×${n}`,
     levelNames: ['Penyeberangan Pertama', 'Penyeberangan Angin', 'Pencairan Panjang'],
     levelGoal: 'Capai Kuil Pencairan sebelum kehangatanmu habis',
     tut: ['Dorong analog untuk berjalan ke cahaya kuil →', 'Ambil ◆ bara agar tetap hangat', 'Hindari es retak gelap — kurasnya cepat'],
@@ -395,6 +397,7 @@ let world = null; // group rebuilt per level
 let cracks = [], embers = [], braziers = [], shrineFlame = null;
 let emberMesh = null, emberHalos = null, emberHaloPos = null;
 let forks = [];
+let boulders = [];
 
 function buildWorld(levelIdx) {
   if (world) {
@@ -407,7 +410,7 @@ function buildWorld(levelIdx) {
     });
   }
   world = new THREE.Group(); scene.add(world);
-  cracks = []; embers = []; braziers = []; forks = [];
+  cracks = []; embers = []; braziers = []; forks = []; boulders = [];
   const L = LEVELS[levelIdx];
   seed = 1000 + levelIdx * 777;
 
@@ -865,6 +868,28 @@ function buildWorld(levelIdx) {
     braziers.push({ group: g, x, z, used: false, flame: g.userData.flame, light: g.userData.light });
   }
 
+  // rolling ice boulders: moving obstacles crossing the corridor on a
+  // readable sine path (shadow + rumble telegraph). L1 gets 3 so the first
+  // crossing already has rhythm: dodge, near-miss, dash through the gap.
+  {
+    const count = [3, 4, 5][levelIdx];
+    const bGeo = new THREE.IcosahedronGeometry(0.78, 1);
+    const bMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd6ecfa, map: iceTex, normalMap: iceNormal,
+      roughness: 0.34, clearcoat: 0.55, flatShading: true
+    });
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(bGeo, bMat);
+      mesh.castShadow = mesh.receiveShadow = true;
+      const z = 20 + (L.length - 34) * (i + 0.5) / count;
+      mesh.position.set(0, 0.78, z);
+      world.add(mesh);
+      boulders.push({ mesh, z, x: 0, prevX: 0, phase: rnd() * 6.28,
+        speed: 0.55 + levelIdx * 0.14 + rnd() * 0.2, amp: PATH_HALF - 0.9,
+        hitCd: 0, nearDone: false });
+    }
+  }
+
   // thaw shrine at the far shore
   const shrine = makeShrine();
   shrine.position.set(0, 0, L.length + 3.5);
@@ -1261,6 +1286,27 @@ function burst(pos, color = 0xffb050, n = 26) {
   bursts.push({ pts, vel, life: 0.85 });
 }
 
+// ice cracking underfoot: pooled instanced jagged rings spawned as the
+// player moves (denser + bigger while dashing / on cracked ice), growing
+// then shrinking away. One draw call, zero allocation in the loop.
+const FOOT_N = 48;
+const footMesh = new THREE.InstancedMesh(
+  new THREE.RingGeometry(0.44, 0.52, 7),
+  new THREE.MeshBasicMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.42, depthWrite: false }),
+  FOOT_N);
+footMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+footMesh.frustumCulled = false;
+scene.add(footMesh);
+const footPool = Array.from({ length: FOOT_N }, () => ({ x: 0, z: -999, age: 9, life: 1, s: 1, rot: 0 }));
+let footIdx = 0, footDist = 0;
+function spawnFootCrack(x, z, big) {
+  const f = footPool[footIdx]; footIdx = (footIdx + 1) % FOOT_N;
+  f.x = x + (Math.random() - .5) * 0.5; f.z = z + (Math.random() - .5) * 0.5;
+  f.age = 0; f.life = big ? 1.3 : 0.95; f.s = big ? 1.35 : 0.85;
+  f.rot = Math.random() * 6.28;
+}
+function clearFootCracks() { for (const f of footPool) f.age = 9; footDist = 0; }
+
 // ---------- procedural audio (3 layers) ----------
 const Audio3 = {
   ctx: null, master: null, muted: false, padTimer: null, intensity: 0.35,
@@ -1367,6 +1413,8 @@ const Audio3 = {
   },
   ember(combo = 1) { const p = 760 + combo * 110 + Math.random() * 160; this.tone(p, .4, .14); this.tone(p * 1.5, .55, .09); },
   crack() { this.noise(.32, .22, 900); this.tone(90, .3, .12, 'sine', -45); },
+  nearMiss() { this.noise(.16, .1, 3200); this.tone(1320, .18, .07); },
+  thud() { this.noise(.28, .3, 300); this.tone(64, .35, .22, 'sine', -24); },
   brazier() { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, .7, .13), i * 110)); },
   windGust() { if (this.windGain) { const t = this.ctx.currentTime; this.windGain.gain.cancelScheduledValues(t); this.windGain.gain.linearRampToValueAtTime(0.42, t + .7); this.windGain.gain.linearRampToValueAtTime(0.16, t + 3.2); } },
   win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, .9, .15), i * 150)); },
@@ -1395,7 +1443,7 @@ const state = {
   heading: 0, walkPhase: 0, shake: 0, crackCd: 0, stepCd: 0,
   windT: 6, windDir: 0, windActive: 0, windWarn: 0, combo: 0, comboT: 0, camMode: 'follow',
   surgeT: 16, surgeWarn: 0, surgeActive: 0, heartCd: 0, audioCd: 0,
-  stats: { embers: 0, bestCombo: 0 },
+  stats: { embers: 0, bestCombo: 0, nearMiss: 0, boulderHits: 0 },
   best: +(localStorage.getItem('thawline-best') || 0)
 };
 let curLevel = buildWorld(0);
@@ -1428,6 +1476,15 @@ function updateHud() {
   $('warmBar').style.filter = state.warmth < 28 ? 'hue-rotate(-32deg) saturate(1.5)' : '';
   $('warmWrap').classList.toggle('low', state.warmth < 28 && state.mode === 'play');
   $('warmBar').classList.toggle('surge', state.surgeActive > 0);
+  const cm = $('comboMeter');
+  if (cm) {
+    const on = state.mode === 'play' && state.combo >= 2 && state.comboT > 0;
+    cm.classList.toggle('on', on);
+    if (on) {
+      $('comboLabel').textContent = T().comboLabel(Math.min(state.combo, 5));
+      $('comboBar').style.width = Math.max(0, state.comboT / 6 * 100) + '%';
+    }
+  }
 }
 function popScore() {
   const el = $('scorePill');
@@ -1448,7 +1505,8 @@ function startLevel(idx, keepScore = false) {
   state.pos.set(0, 0, 0); state.vel.set(0, 0, 0); state.heading = 0;
   state.windT = 7; state.windActive = 0; state.windWarn = 0; state.combo = 0; state.comboT = 0; state.shake = 0;
   state.surgeT = 16; state.surgeWarn = 0; state.surgeActive = 0; state.heartCd = 0;
-  state.stats = { embers: 0, bestCombo: 0 };
+  state.stats = { embers: 0, bestCombo: 0, nearMiss: 0, boulderHits: 0 };
+  clearFootCracks();
   deerState.x = 0; deerState.z = 9; deerState.told = false;
   state.mode = 'play';
   // level transition: brief fade + name/goal banner (non-blocking)
@@ -1766,6 +1824,31 @@ function animate() {
     emberMesh.instanceMatrix.needsUpdate = true;
     emberHalos.geometry.attributes.position.needsUpdate = true;
   }
+  // rolling boulders cross the corridor; rotation matches travel
+  for (const b of boulders) {
+    b.prevX = b.x;
+    b.x = Math.sin(t * b.speed + b.phase) * b.amp;
+    b.mesh.position.x = b.x;
+    b.mesh.rotation.z -= (b.x - b.prevX) / 0.78;
+    b.mesh.rotation.x = Math.sin(b.phase) * 0.4;
+  }
+  // foot-crack rings grow fast, then shrink/fade out
+  {
+    const fm = animate._fm || (animate._fm = new THREE.Matrix4());
+    const fq = animate._fq || (animate._fq = new THREE.Quaternion());
+    const fe = animate._fe || (animate._fe = new THREE.Euler());
+    const fv = animate._fv || (animate._fv = new THREE.Vector3());
+    const fs = animate._fs || (animate._fs = new THREE.Vector3());
+    footPool.forEach((f, i) => {
+      f.age += dt;
+      const k = f.age / f.life;
+      const sc = k >= 1 ? 0.0001 : f.s * (0.35 + Math.min(1, k * 3.2) * 0.9) * (k > 0.72 ? (1 - k) / 0.28 : 1);
+      fe.set(-Math.PI / 2, 0, f.rot); fq.setFromEuler(fe);
+      fm.compose(fv.set(f.x, 0.045, f.z), fq, fs.set(sc, sc, 1));
+      footMesh.setMatrixAt(i, fm);
+    });
+    footMesh.instanceMatrix.needsUpdate = true;
+  }
   // snowfall around camera focus
   const sp = snowGeo.attributes.position;
   const windPush = state.windActive > 0 ? state.windDir * 7 : Math.sin(t * 0.4) * 0.8;
@@ -1965,6 +2048,55 @@ function stepGame(dt) {
   }
   state.pos.x = THREE.MathUtils.clamp(state.pos.x, -PATH_HALF + 0.35, PATH_HALF - 0.35);
   state.pos.z = THREE.MathUtils.clamp(state.pos.z, -1.5, L.length + 2.2);
+  // ice cracks underfoot: spawn by distance travelled, bigger while dashing
+  {
+    const spd = state.vel.length();
+    footDist += spd * dt;
+    const stride = dashT > 0 ? 0.55 : onCrack ? 0.7 : 1.05;
+    if (spd > 1.2 && footDist >= stride) {
+      footDist = 0;
+      spawnFootCrack(state.pos.x, state.pos.z, dashT > 0 || onCrack);
+      if (onCrack && Math.random() < 0.5) Audio3.crack();
+    }
+  }
+  // boulder collision: knockback + warmth loss, brief grace per boulder;
+  // skimming past one at speed pays a near-miss bonus instead
+  for (const b of boulders) {
+    b.hitCd = Math.max(0, b.hitCd - dt);
+    const dx = state.pos.x - b.x, dz = state.pos.z - b.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.28 && b.hitCd <= 0) {
+      b.hitCd = 1.6; b.nearDone = true;
+      state.stats.boulderHits++;
+      state.warmth = Math.max(1, state.warmth - 5);
+      state.vel.x += (dx >= 0 ? 1 : -1) * 6.5;
+      state.vel.z -= 2.2;
+      state.shake = Math.max(state.shake, 0.34);
+      state.combo = 0; state.comboT = 0;
+      burst(state.pos.clone().setY(1), 0xd6ecfa, 34);
+      toast(T().boulder, 1100); Audio3.thud();
+    } else if (!b.nearDone && d >= 1.28 && d < 2.05 && state.vel.length() > 4.5) {
+      b.nearDone = true;
+      state.stats.nearMiss++;
+      const pts = dashT > 0 ? 60 : 35;
+      state.score += pts; popScore();
+      toast(T().nearMiss(pts), 950); Audio3.nearMiss();
+      burst(state.pos.clone().setY(1.1), 0x7df0ff, 18);
+    }
+    if (Math.abs(dz) > 7) b.nearDone = false; // re-arm when far behind/ahead
+  }
+  // near-miss: skim a crack edge at speed without falling in
+  for (const c of cracks) {
+    const q = Math.pow((state.pos.x - c.x) / c.rx, 2) + Math.pow((state.pos.z - c.z) / c.rz, 2);
+    if (!c.nearDone && q >= 1 && q < 1.55 && state.vel.length() > 5) {
+      c.nearDone = true;
+      state.stats.nearMiss++;
+      const pts = dashT > 0 ? 50 : 25;
+      state.score += pts; popScore();
+      toast(T().nearMiss(pts), 900); Audio3.nearMiss();
+    }
+    if (Math.abs(state.pos.z - c.z) > 9) c.nearDone = false;
+  }
   if (state.vel.length() > 0.5) {
     const targetHeading = Math.atan2(state.vel.x, state.vel.z);
     let diff = targetHeading - state.heading;
@@ -2050,6 +2182,9 @@ window.__QA__ = {
     surgeWarn: state.surgeWarn, surgeActive: state.surgeActive,
     deer: { x: +deerState.x.toFixed(2), z: +deerState.z.toFixed(2) },
     stats: { ...state.stats }, audioIntensity: Audio3.intensity,
+    boulders: boulders.map(b => ({ x: +b.x.toFixed(2), z: b.z })),
+    footActive: footPool.filter(f => f.age < f.life).length,
+    comboT: +state.comboT.toFixed(2),
     pos: { x: +state.pos.x.toFixed(2), z: +state.pos.z.toFixed(2) }
   }),
   setCam: m => { state.camMode = m; },

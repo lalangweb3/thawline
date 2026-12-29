@@ -54,6 +54,11 @@
   #dash.on{display:block}
   #dash.cd{opacity:.38}
   #dash:active{transform:scale(.93)}
+  #comboMeter{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%) scale(.9);z-index:6;width:min(220px,52vw);text-align:center;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none}
+  #comboMeter.on{opacity:1;transform:translateX(-50%) scale(1)}
+  #comboLabel{font-size:19px;font-weight:700;letter-spacing:.14em;color:#ffd27a;text-shadow:0 0 14px rgba(255,150,50,.8),0 2px 3px #000}
+  #comboTrack{height:8px;margin-top:3px;border-radius:999px;background:rgba(8,22,40,.65);border:1px solid rgba(255,210,122,.55);overflow:hidden}
+  #comboBar{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff7a2f,#ffd27a)}
   #joyLabel{position:absolute;left:0;right:0;top:-24px;text-align:center;font-size:12px;letter-spacing:.18em;color:#cfe6ff;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
 </head>
@@ -72,6 +77,7 @@
   <div id="warmWrap"><div id="warmBar"></div><div id="warmLabel">WARMTH</div></div>
 </div>
 <div id="toast"></div>
+<div id="comboMeter"><div id="comboLabel">COMBO ×2</div><div id="comboTrack"><div id="comboBar"></div></div></div>
 <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
 <div id="fade"></div>
 <div id="hint"></div>
@@ -107,6 +113,6 @@
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./game.js?v=fun3"></script>
+<script type="module" src="./game.js?v=fun4"></script>
 </body>
 </html>
